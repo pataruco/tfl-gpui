@@ -181,6 +181,25 @@ fn split_stations_stay_split() {
 }
 
 #[test]
+fn bounds_cover_greater_london() {
+    let (sw, ne) = committed_network().bounds().expect("network has stations");
+    // Amersham and Chesham in the north-west, Upminster in the east, Morden in the south.
+    assert!(sw.lon < -0.6 && ne.lon > 0.25, "west–east {sw} … {ne}");
+    assert!(sw.lat < 51.41 && ne.lat > 51.70, "south–north {sw} … {ne}");
+}
+
+#[test]
+fn parse_matches_load() {
+    let path: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/network.json");
+    let json = std::fs::read_to_string(&path).expect("network.json is readable");
+    let parsed = Network::parse(&json).expect("network.json parses");
+    assert_eq!(
+        parsed.stations().len(),
+        committed_network().stations().len()
+    );
+}
+
+#[test]
 fn round_trips_through_json() {
     let network = committed_network();
     let dir = std::env::temp_dir().join(format!("tube_core_test_{}", std::process::id()));

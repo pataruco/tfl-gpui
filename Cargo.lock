@@ -4742,6 +4742,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "mimalloc",
+ "tube_core",
 ]
 
 [[package]]

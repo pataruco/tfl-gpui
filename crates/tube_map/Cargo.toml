@@ -15,6 +15,7 @@ publish = false
 gpui.workspace = true
 gpui_platform.workspace = true
 mimalloc.workspace = true
+tube_core = { path = "../tube_core" }
 
 [lints]
 workspace = true
