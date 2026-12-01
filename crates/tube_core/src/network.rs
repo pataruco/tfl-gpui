@@ -129,9 +129,37 @@ impl Network {
     pub fn load(path: &Path) -> Result<Self, DataError> {
         let what = || path.display().to_string();
         let json = std::fs::read_to_string(path).map_err(|e| DataError::io(what(), e))?;
-        let file: NetworkFile =
-            serde_json::from_str(&json).map_err(|e| DataError::json(what(), e))?;
+        Self::parse_named(&json, what())
+    }
+
+    /// Parses a network from the JSON text [`Network::save`] writes, for example one embedded
+    /// in the app with `include_str!`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DataError`] if the text isn't a saved network.
+    pub fn parse(json: &str) -> Result<Self, DataError> {
+        Self::parse_named(json, "network JSON")
+    }
+
+    fn parse_named(json: &str, what: impl Into<String>) -> Result<Self, DataError> {
+        let file: NetworkFile = serde_json::from_str(json).map_err(|e| DataError::json(what, e))?;
         Ok(Self::indexed(file.stations, file.edges))
+    }
+
+    /// Returns the south-west and north-east corners of the box holding every station, or
+    /// `None` for an empty network.
+    #[must_use]
+    pub fn bounds(&self) -> Option<(LatLon, LatLon)> {
+        let first = self.stations.first()?.pos;
+        let (mut sw, mut ne) = (first, first);
+        for station in &self.stations {
+            sw.lat = sw.lat.min(station.pos.lat);
+            sw.lon = sw.lon.min(station.pos.lon);
+            ne.lat = ne.lat.max(station.pos.lat);
+            ne.lon = ne.lon.max(station.pos.lon);
+        }
+        Some((sw, ne))
     }
 
     /// Saves the network as pretty-printed JSON, so changes diff well in git.

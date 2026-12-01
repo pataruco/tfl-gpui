@@ -10,7 +10,7 @@ mod network;
 mod tfl;
 
 pub use error::{DataError, TflError};
-pub use geo::LatLon;
+pub use geo::{LatLon, MAX_LATITUDE, ScreenPx, TILE_SIZE, Viewport, WorldPx, project, unproject};
 pub use line::Line;
 pub use network::{Edge, Network, Station, StationId, parse_line_strings};
 pub use tfl::{
