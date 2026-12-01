@@ -14,7 +14,10 @@ publish = false
 [dependencies]
 gpui.workspace = true
 gpui_platform.workspace = true
+jiff.workspace = true
 mimalloc.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
 tube_core = { path = "../tube_core" }
 
 [lints]

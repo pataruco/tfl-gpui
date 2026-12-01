@@ -2,9 +2,61 @@
 
 use std::time::Duration;
 
-use serde::Deserialize;
+use jiff::Timestamp;
+use serde::{Deserialize, Deserializer};
 
 use crate::{DataError, Line, TflError};
+
+/// One arrival prediction from `/Line/{ids}/Arrivals`: a train expected at a station.
+///
+/// A train appears once per upcoming station; see [`crate::group_trains`]. Only the fields this
+/// app uses are kept.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Prediction {
+    /// Prediction id; stays the same across refreshes, so it can match trains between polls.
+    pub id: String,
+    /// TfL's train number. Not unique: lines reuse numbers, and "000" means unknown.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub vehicle_id: String,
+    /// NaPTAN id of the station this prediction is for.
+    pub naptan_id: String,
+    /// Full name of that station, such as `"Oxford Circus Underground Station"`.
+    pub station_name: String,
+    /// TfL line id; occasionally the wrong sub-surface line.
+    pub line_id: String,
+    /// Platform, such as `"Northbound - Platform 1"`.
+    #[serde(default)]
+    pub platform_name: Option<String>,
+    /// NaPTAN id of where the train terminates, when TfL knows.
+    #[serde(default)]
+    pub destination_naptan_id: Option<String>,
+    /// Name of where the train terminates, when TfL knows.
+    #[serde(default)]
+    pub destination_name: Option<String>,
+    /// Direction text such as `"Walthamstow Central"` or `"Check Front of Train"`.
+    #[serde(default)]
+    pub towards: Option<String>,
+    /// Where the train is now, as free text; see [`crate::parse_location`].
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub current_location: String,
+    /// When the train is expected at this station.
+    pub expected_arrival: Timestamp,
+}
+
+/// Reads a JSON string that may be `null` as an empty string.
+fn null_as_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
+}
+
+/// Parses arrival predictions from JSON text, such as a saved fixture.
+///
+/// # Errors
+///
+/// Returns a [`DataError`] if the text isn't a list of predictions.
+pub fn parse_predictions(json: &str) -> Result<Vec<Prediction>, DataError> {
+    serde_json::from_str(json).map_err(|e| DataError::json("TfL arrival predictions", e))
+}
 
 /// Root of the TfL Unified API.
 const BASE_URL: &str = "https://api.tfl.gov.uk";
@@ -131,6 +183,18 @@ impl Client {
     ) -> Result<RouteSequence, TflError> {
         let path = format!("/Line/{}/Route/Sequence/{}", line.id(), direction.as_str());
         self.get_json(&path)
+    }
+
+    /// Fetches live arrival predictions for `lines` in one request (`/Line/{ids}/Arrivals`).
+    ///
+    /// For all 11 lines that's about 4,000 predictions, ~170 KB gzipped.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TflError`] if the request fails or the response isn't a list of predictions.
+    pub fn arrivals(&self, lines: &[Line]) -> Result<Vec<Prediction>, TflError> {
+        let ids: Vec<&str> = lines.iter().map(|line| line.id()).collect();
+        self.get_json(&format!("/Line/{}/Arrivals", ids.join(",")))
     }
 
     fn get_json<T: serde::de::DeserializeOwned>(&self, path: &str) -> Result<T, TflError> {

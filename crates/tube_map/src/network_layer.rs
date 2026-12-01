@@ -31,6 +31,12 @@ pub struct Theme {
     pub station_fill: Hsla,
     /// Station dot outline.
     pub station_border: Hsla,
+    /// Outline of a train dot: contrasts with the background so dots on dark lines show.
+    pub train_border: Hsla,
+    /// Status bar background.
+    pub status_background: Hsla,
+    /// Status bar text.
+    pub status_text: Hsla,
 }
 
 impl Theme {
@@ -42,6 +48,9 @@ impl Theme {
             casing: rgb(0x00FF_FFFF).into(),
             station_fill: rgb(0x00FF_FFFF).into(),
             station_border: rgb(0x001A_1A1A).into(),
+            train_border: rgb(0x001A_1A1A).into(),
+            status_background: rgb(0x00FF_FFFF).into(),
+            status_text: rgb(0x0040_4040).into(),
         }
     }
 
@@ -53,6 +62,9 @@ impl Theme {
             casing: rgb(0x00C8_C8C8).into(),
             station_fill: rgb(0x00FF_FFFF).into(),
             station_border: rgb(0x001A_1A1A).into(),
+            train_border: rgb(0x00FF_FFFF).into(),
+            status_background: rgb(0x002B_2D31).into(),
+            status_text: rgb(0x00C8_C8C8).into(),
         }
     }
 }
@@ -135,6 +147,6 @@ fn line_path(
     clippy::cast_possible_truncation,
     reason = "screen coordinates are a few thousand pixels at most, well within f32"
 )]
-fn to_point(origin: Point<Pixels>, p: ScreenPx) -> Point<Pixels> {
+pub(crate) fn to_point(origin: Point<Pixels>, p: ScreenPx) -> Point<Pixels> {
     origin + point(px(p.x as f32), px(p.y as f32))
 }

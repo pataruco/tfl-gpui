@@ -1,0 +1,106 @@
+//! Matches the station names in TfL's free text to stations in the [`Network`].
+
+use std::collections::HashMap;
+
+use crate::{Line, Network, StationId};
+
+/// Shortest name we'll match by prefix. TfL truncates some names ("Kings Cross St. P"); a short
+/// prefix like "St" would match too many stations to be useful.
+const MIN_PREFIX_LEN: usize = 8;
+
+/// Names TfL's location text uses that don't match a station's name, even after
+/// [`normalise`]. Left: the text's form; right: the station's normalised name.
+///
+/// Grown from the `fixture_names_all_resolve` test: add an entry when real TfL text fails to match.
+const ALIASES: &[(&str, &str)] = &[];
+
+/// Reduces a station name to a matching key: lower case, no " Underground Station" suffix,
+/// "&" spelled "and", punctuation dropped and spaces collapsed.
+///
+/// `"King's Cross St. Pancras Underground Station"` → `"kings cross st pancras"`.
+#[must_use]
+pub fn normalise(name: &str) -> String {
+    let lower = name.to_lowercase();
+    let lower = lower.strip_suffix(" underground station").unwrap_or(&lower);
+    let spelled = lower.replace('&', " and ");
+    let cleaned: String = spelled
+        .chars()
+        .filter(|c| c.is_alphanumeric() || c.is_whitespace())
+        .collect();
+    cleaned.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Removes a bracketed qualifier: "Hammersmith (H&C Line)" → "Hammersmith".
+fn without_qualifier(name: &str) -> &str {
+    name.find(" (").map_or(name, |i| &name[..i])
+}
+
+/// Looks up stations by the names TfL's location text uses.
+#[derive(Debug, Clone)]
+pub struct NameIndex {
+    by_key: HashMap<String, Vec<(StationId, Vec<Line>)>>,
+}
+
+impl NameIndex {
+    /// Indexes every station under its normalised name, and also under that name without any
+    /// bracketed qualifier, so "Hammersmith" finds both Hammersmith stations.
+    #[must_use]
+    pub fn new(network: &Network) -> Self {
+        let mut by_key: HashMap<String, Vec<(StationId, Vec<Line>)>> = HashMap::new();
+        for station in network.stations() {
+            let entry = (station.id.clone(), station.lines.clone());
+            let full = normalise(&station.name);
+            let short = normalise(without_qualifier(&station.name));
+            by_key.entry(full.clone()).or_default().push(entry.clone());
+            if short != full {
+                by_key.entry(short).or_default().push(entry);
+            }
+        }
+        Self { by_key }
+    }
+
+    /// Finds the station called `name` that `line` serves.
+    ///
+    /// Tries, in order: the exact normalised name, a known alias, the name without a bracketed
+    /// qualifier, and a unique station whose name starts with it (TfL truncates long names).
+    /// When several stations share a name, picks the one on `line`.
+    #[must_use]
+    pub fn resolve(&self, name: &str, line: Line) -> Option<StationId> {
+        let key = normalise(name);
+        let alias = ALIASES
+            .iter()
+            .find(|(from, _)| *from == key)
+            .map(|(_, to)| (*to).to_owned());
+        let short = normalise(without_qualifier(name));
+        [Some(key.clone()), alias, Some(short)]
+            .into_iter()
+            .flatten()
+            .find_map(|k| self.by_key.get(&k).and_then(|c| pick(c, line)))
+            .or_else(|| self.by_prefix(&key, line))
+    }
+
+    fn by_prefix(&self, key: &str, line: Line) -> Option<StationId> {
+        if key.len() < MIN_PREFIX_LEN {
+            return None;
+        }
+        let mut found: Vec<&(StationId, Vec<Line>)> = self
+            .by_key
+            .iter()
+            .filter(|(k, _)| k.starts_with(key))
+            .flat_map(|(_, candidates)| candidates)
+            .collect();
+        found.sort_by(|a, b| a.0.cmp(&b.0));
+        found.dedup_by(|a, b| a.0 == b.0);
+        let owned: Vec<(StationId, Vec<Line>)> = found.into_iter().cloned().collect();
+        pick(&owned, line)
+    }
+}
+
+/// Picks the candidate on `line`, or the only candidate if just one shares the name.
+fn pick(candidates: &[(StationId, Vec<Line>)], line: Line) -> Option<StationId> {
+    candidates
+        .iter()
+        .find(|(_, lines)| lines.contains(&line))
+        .or_else(|| (candidates.len() == 1).then(|| &candidates[0]))
+        .map(|(id, _)| id.clone())
+}
