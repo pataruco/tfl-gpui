@@ -19,6 +19,14 @@ pub const TILE_SIZE: f64 = 256.0;
 /// The exact limit is 85.05112878°; 85.0511 is the value web maps conventionally clamp to.
 pub const MAX_LATITUDE: f64 = 85.0511;
 
+/// Most zoomed-out level allowed: all of Greater London (Amersham to Upminster) still fits in a
+/// laptop-sized window. Lower would mostly show empty background.
+pub const MIN_ZOOM: f64 = 10.0;
+
+/// Most zoomed-in level allowed: a single platform-length of track fills the window. OSM's
+/// standard tiles (milestone M11) only go to 19, and past 17 the straight TfL segments look wrong.
+pub const MAX_ZOOM: f64 = 17.0;
+
 /// A point in world pixels at some zoom: (0, 0) is the north-west corner of the world.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WorldPx {
@@ -117,6 +125,28 @@ impl Viewport {
             y: p.y - self.height / 2.0 + c.y,
         };
         unproject(world, self.zoom)
+    }
+
+    /// Moves the map by `(dx, dy)` window pixels, as if dragged: what was under the pointer
+    /// stays under it.
+    pub fn pan_by(&mut self, dx: f64, dy: f64) {
+        let c = project(self.center, self.zoom);
+        self.center = unproject(
+            WorldPx {
+                x: c.x - dx,
+                y: c.y - dy,
+            },
+            self.zoom,
+        );
+    }
+
+    /// Zooms by `delta` levels (positive zooms in) keeping the point under `anchor` still.
+    /// The result is clamped to [`MIN_ZOOM`]..=[`MAX_ZOOM`].
+    pub fn zoom_around(&mut self, anchor: ScreenPx, delta: f64) {
+        let under = self.to_latlon(anchor);
+        self.zoom = (self.zoom + delta).clamp(MIN_ZOOM, MAX_ZOOM);
+        let drifted = self.to_screen(under);
+        self.pan_by(anchor.x - drifted.x, anchor.y - drifted.y);
     }
 }
 
@@ -231,5 +261,61 @@ mod tests {
         assert!(close(back.x, p.x, 1e-6) && close(back.y, p.y, 1e-6));
         let centre = viewport.to_screen(CENTRAL_LONDON);
         assert!(close(centre.x, 600.0, 1e-9) && close(centre.y, 400.0, 1e-9));
+    }
+
+    fn london_at(zoom: f64) -> Viewport {
+        Viewport {
+            center: CENTRAL_LONDON,
+            zoom,
+            width: 1200.0,
+            height: 800.0,
+        }
+    }
+
+    #[test]
+    fn zoom_keeps_anchor_fixed() {
+        let mut viewport = london_at(12.0);
+        let anchor = ScreenPx { x: 300.0, y: 200.0 };
+        let under = viewport.to_latlon(anchor);
+        viewport.zoom_around(anchor, 1.5);
+        assert!(close(viewport.zoom, 13.5, 1e-12));
+        let after = viewport.to_screen(under);
+        assert!(
+            close(after.x, anchor.x, 0.5) && close(after.y, anchor.y, 0.5),
+            "{after:?}"
+        );
+    }
+
+    #[test]
+    fn zoom_clamps() {
+        let mut viewport = london_at(16.0);
+        viewport.zoom_around(ScreenPx { x: 600.0, y: 400.0 }, 10.0);
+        assert!(close(viewport.zoom, MAX_ZOOM, 1e-12));
+        let mut viewport = london_at(11.0);
+        viewport.zoom_around(ScreenPx { x: 600.0, y: 400.0 }, -10.0);
+        assert!(close(viewport.zoom, MIN_ZOOM, 1e-12));
+    }
+
+    #[test]
+    fn pan_round_trip() {
+        let mut viewport = london_at(12.0);
+        viewport.pan_by(37.0, -12.0);
+        assert!(
+            !close(viewport.center.lon, CENTRAL_LONDON.lon, 1e-6),
+            "pan should move"
+        );
+        viewport.pan_by(-37.0, 12.0);
+        assert!(close(viewport.center.lat, CENTRAL_LONDON.lat, 1e-9));
+        assert!(close(viewport.center.lon, CENTRAL_LONDON.lon, 1e-9));
+    }
+
+    #[test]
+    fn pan_moves_map_with_the_pointer() {
+        // Dragging right by 100 px moves what was under the pointer 100 px right.
+        let mut viewport = london_at(12.0);
+        let before = viewport.to_screen(CENTRAL_LONDON);
+        viewport.pan_by(100.0, 0.0);
+        let after = viewport.to_screen(CENTRAL_LONDON);
+        assert!(close(after.x - before.x, 100.0, 1e-6) && close(after.y, before.y, 1e-6));
     }
 }
