@@ -1,0 +1,148 @@
+//! The TfL Unified API: response types and a small blocking client.
+
+use std::time::Duration;
+
+use serde::Deserialize;
+
+use crate::{DataError, Line, TflError};
+
+/// Root of the TfL Unified API.
+const BASE_URL: &str = "https://api.tfl.gov.uk";
+
+/// How long a single request may take before it's abandoned.
+///
+/// The biggest response we fetch (all arrivals, ~170 KB gzipped) normally takes well under a
+/// second; 30 s leaves room for a slow network without hanging a poll loop forever.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Environment variable holding an optional TfL `app_key` (raises the rate limit to 500/min).
+pub const APP_KEY_ENV: &str = "TFL_APP_KEY";
+
+/// Which way along a line a route sequence runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Direction {
+    /// TfL's "inbound" direction.
+    Inbound,
+    /// TfL's "outbound" direction.
+    Outbound,
+}
+
+impl Direction {
+    /// Both directions.
+    pub const ALL: [Self; 2] = [Self::Inbound, Self::Outbound];
+
+    /// Returns the direction as it appears in TfL URLs.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Inbound => "inbound",
+            Self::Outbound => "outbound",
+        }
+    }
+}
+
+/// Response of `GET /Line/{id}/Route/Sequence/{direction}`; only the fields this app uses.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RouteSequence {
+    /// TfL line id, such as `"victoria"`.
+    pub line_id: String,
+    /// Each entry is a JSON array of polylines, still encoded as a string: `"[[[lon,lat],…]]"`.
+    pub line_strings: Vec<String>,
+    /// The line's stops, one sequence per stretch between branch points.
+    pub stop_point_sequences: Vec<StopPointSequence>,
+}
+
+/// An ordered run of stops between two branch points.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StopPointSequence {
+    /// This sequence's id within the route.
+    pub branch_id: u32,
+    /// Sequences that continue from this one's last stop.
+    #[serde(default)]
+    pub next_branch_ids: Vec<u32>,
+    /// The stops, in travel order.
+    pub stop_point: Vec<StopPoint>,
+}
+
+/// A station as it appears in a stop-point sequence.
+#[derive(Debug, Clone, Deserialize)]
+pub struct StopPoint {
+    /// NaPTAN id, such as `"940GZZLUOXC"`.
+    pub id: String,
+    /// Full name, such as `"Oxford Circus Underground Station"`.
+    pub name: String,
+    /// Latitude in degrees.
+    pub lat: f64,
+    /// Longitude in degrees.
+    pub lon: f64,
+}
+
+/// Parses a route sequence from JSON text, such as a saved fixture.
+///
+/// # Errors
+///
+/// Returns a [`DataError`] if the text isn't a route sequence.
+pub fn parse_route_sequence(json: &str) -> Result<RouteSequence, DataError> {
+    serde_json::from_str(json).map_err(|e| DataError::json("a TfL route sequence", e))
+}
+
+/// A blocking client for the TfL Unified API.
+///
+/// Sends the given User-Agent, accepts gzip (ureq decompresses it) and adds `app_key` when one is
+/// set. Cheap to clone; clones share one connection pool.
+#[derive(Debug, Clone)]
+pub struct Client {
+    agent: ureq::Agent,
+    app_key: Option<String>,
+}
+
+impl Client {
+    /// Creates a client that identifies itself as `user_agent`, using `app_key` if given.
+    #[must_use]
+    pub fn new(user_agent: &str, app_key: Option<String>) -> Self {
+        let agent = ureq::Agent::config_builder()
+            .user_agent(user_agent)
+            .timeout_global(Some(REQUEST_TIMEOUT))
+            .build()
+            .into();
+        Self { agent, app_key }
+    }
+
+    /// Creates a client, reading the optional `app_key` from [`APP_KEY_ENV`].
+    #[must_use]
+    pub fn from_env(user_agent: &str) -> Self {
+        let app_key = std::env::var(APP_KEY_ENV)
+            .ok()
+            .filter(|key| !key.is_empty());
+        Self::new(user_agent, app_key)
+    }
+
+    /// Fetches the route sequence of `line` in `direction`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TflError`] if the request fails or the response isn't a route sequence.
+    pub fn route_sequence(
+        &self,
+        line: Line,
+        direction: Direction,
+    ) -> Result<RouteSequence, TflError> {
+        let path = format!("/Line/{}/Route/Sequence/{}", line.id(), direction.as_str());
+        self.get_json(&path)
+    }
+
+    fn get_json<T: serde::de::DeserializeOwned>(&self, path: &str) -> Result<T, TflError> {
+        let url = format!("{BASE_URL}{path}");
+        let mut request = self.agent.get(&url);
+        if let Some(key) = &self.app_key {
+            request = request.query("app_key", key);
+        }
+        let body = request
+            .call()
+            .and_then(|mut response| response.body_mut().read_to_string())
+            .map_err(|e| TflError::http(&url, e))?;
+        serde_json::from_str(&body).map_err(|e| TflError::json(&url, e))
+    }
+}
