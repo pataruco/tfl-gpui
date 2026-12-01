@@ -10,8 +10,8 @@ use gpui::{
 };
 use jiff::Timestamp;
 use tube_core::{
-    Geometry, LatLon, LiveState, NameIndex, Network, Prediction, ScreenPx, Train, Viewport,
-    group_trains,
+    Geometry, LatLon, LiveState, Motion, NameIndex, Network, Prediction, ScreenPx, Train, Viewport,
+    group_trains, match_trains, place,
 };
 
 use crate::network_layer::{self, Theme};
@@ -61,6 +61,19 @@ pub fn bind_keys(cx: &mut App) {
     ]);
 }
 
+/// How long a train is assumed to stand at each station. Tube dwell times are typically 20–30
+/// seconds; it only shapes the glide, since arrival times come from TfL.
+const DWELL_S: f64 = 20.0;
+
+/// A train and how it moves until the next poll; `motion` is `None` if it couldn't be placed.
+#[derive(Debug, Clone)]
+pub struct MovingTrain {
+    /// The train, from the latest poll.
+    pub train: Train,
+    /// Its planned movement.
+    pub motion: Option<Motion>,
+}
+
 /// What the canvas last painted: shared between the view (which handles input) and the canvas's
 /// paint closure (which is the only place that knows the map's size and position).
 #[derive(Debug, Clone, Copy, Default)]
@@ -76,7 +89,9 @@ pub struct MapView {
     geometry: Rc<Geometry>,
     names: Rc<NameIndex>,
     live: LiveState,
-    trains: Rc<Vec<Train>>,
+    trains: Rc<Vec<MovingTrain>>,
+    /// Whether any part of the window is on screen; animation pauses when it isn't.
+    visible: bool,
     camera: Rc<Cell<Camera>>,
     /// Where the last drag event was, while the left button is held on the map.
     drag_from: Option<Point<Pixels>>,
@@ -84,6 +99,9 @@ pub struct MapView {
     _appearance: Subscription,
     /// The TfL polling loop; dropping it stops polling.
     _poll: Task<()>,
+    /// The redraw loop that animates trains.
+    _animate: Task<()>,
+    _visibility: Subscription,
 }
 
 impl std::fmt::Debug for MapView {
@@ -102,6 +120,10 @@ impl MapView {
     pub fn new(network: Network, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // Redraw when macOS switches between light and dark mode.
         let appearance = cx.observe_window_appearance(window, |_, _, cx| cx.notify());
+        let visibility = cx.observe_window_visibility(window, |view, visibility, _, cx| {
+            view.visible = visibility.is_visible();
+            cx.notify();
+        });
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
         let names = NameIndex::new(&network);
@@ -110,18 +132,58 @@ impl MapView {
             names: Rc::new(names),
             live: LiveState::default(),
             trains: Rc::new(Vec::new()),
+            visible: window.visibility().is_visible(),
             camera: Rc::new(Cell::new(Camera::default())),
             drag_from: None,
             focus_handle,
             _appearance: appearance,
             _poll: live::spawn_poller(cx),
+            _animate: live::spawn_animator(cx),
+            _visibility: visibility,
         }
     }
 
     /// Takes the result of a TfL poll made at `now` and regroups the trains.
+    ///
+    /// A failed poll only records the error: trains keep moving on their last plan.
     pub fn apply_live(&mut self, result: Result<Vec<Prediction>, String>, now: Timestamp) {
+        let fresh = result.is_ok();
         self.live.apply(result, now);
-        self.trains = Rc::new(group_trains(self.live.predictions()));
+        if !fresh {
+            return;
+        }
+        let network = self.geometry.network();
+        let new: Vec<Train> = group_trains(self.live.predictions());
+        let old: Vec<Train> = self.trains.iter().map(|m| m.train.clone()).collect();
+        let mut previous: Vec<Option<&Motion>> = vec![None; new.len()];
+        for (o, n) in match_trains(&old, &new) {
+            previous[n] = self.trains[o].motion.as_ref();
+        }
+        let moving: Vec<MovingTrain> = new
+            .into_iter()
+            .zip(previous)
+            .map(|(train, previous)| {
+                let planned = place(&train, network, &self.names, now)
+                    .map(|start| Motion::new(start, now, &train, network, DWELL_S));
+                // A train seen before continues from where it was drawn, never jumping back.
+                let motion = match (previous, planned) {
+                    (Some(previous), Some(planned)) => Some(previous.reconcile(planned, now)),
+                    (_, planned) => planned,
+                };
+                MovingTrain { train, motion }
+            })
+            .collect();
+        self.trains = Rc::new(moving);
+    }
+
+    /// Whether animating is worth a frame: the window is visible and some train is moving.
+    pub fn needs_frame(&self, now: Timestamp) -> bool {
+        self.visible
+            && self.trains.iter().any(|m| {
+                m.motion
+                    .as_ref()
+                    .is_some_and(|motion| motion.is_moving(now))
+            })
     }
 
     /// Applies `change` to the viewport (if the map has been painted yet) and redraws.
@@ -231,7 +293,6 @@ impl Render for MapView {
         };
         let now = Timestamp::now();
         let geometry = Rc::clone(&self.geometry);
-        let names = Rc::clone(&self.names);
         let trains = Rc::clone(&self.trains);
         let camera = Rc::clone(&self.camera);
         let status = overlay::status_bar(&self.live, self.trains.len(), now, &theme);
@@ -272,7 +333,7 @@ impl Render for MapView {
                         camera.set(state);
                         network_layer::paint(geometry.network(), &viewport, bounds, &theme, window);
                         trains_layer::paint(
-                            &geometry, &names, &trains, &viewport, bounds, &theme, now, window,
+                            &geometry, &trains, &viewport, bounds, &theme, now, window,
                         );
                     },
                 )

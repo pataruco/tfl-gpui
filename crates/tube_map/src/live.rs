@@ -54,3 +54,26 @@ fn describe(error: &TflError) -> String {
         None => error.to_string(),
     }
 }
+
+/// Time between animation frames: ~30 fps is smooth for dots moving a few pixels a second and
+/// costs half the CPU of the display's full refresh rate.
+const FRAME_INTERVAL: Duration = Duration::from_millis(33);
+
+/// Starts the animation loop: every [`FRAME_INTERVAL`], redraw if the window is visible and
+/// some train is moving. Otherwise the loop just sleeps, so a hidden or idle map costs nothing
+/// to draw.
+pub fn spawn_animator(cx: &mut Context<MapView>) -> Task<()> {
+    cx.spawn(async move |this, cx| {
+        loop {
+            cx.background_executor().timer(FRAME_INTERVAL).await;
+            let alive = this.update(cx, |view, cx| {
+                if view.needs_frame(Timestamp::now()) {
+                    cx.notify();
+                }
+            });
+            if alive.is_err() {
+                break; // The view is gone.
+            }
+        }
+    })
+}
