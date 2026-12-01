@@ -1,0 +1,20 @@
+[package]
+name = "tube_map"
+version = "0.1.0"
+description = "A live map of London Underground trains, built with GPUI."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = false
+keywords = ["gpui", "tfl", "london", "map"]
+categories = ["gui"]
+publish = false
+
+[dependencies]
+gpui.workspace = true
+gpui_platform.workspace = true
+mimalloc.workspace = true
+
+[lints]
+workspace = true
