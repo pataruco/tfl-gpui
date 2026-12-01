@@ -223,7 +223,7 @@ tests with fixtures.
   | `every_line_has_edges` | each of the 11 lines has ≥ 1 edge |
   | `split_stations_stay_split` | two distinct stations whose names start "Edgware Road", two that start "Hammersmith" |
 
-  Run: `cargo test -p tube_core` — Expected: PASS. Run: `cargo tree -p tube_core | grep gpui` —
+  Run: `cargo test -p tube_core` — Expected: PASS. Run: `cargo tree -p tube_core --prefix none | grep -E '^gpui(_platform)? '` —
   Expected: no output.
 - [ ] **Step 8: Commit.** `git commit -m "feat(core): build the Tube network from TfL route sequences"`
 

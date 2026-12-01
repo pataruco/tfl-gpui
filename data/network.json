@@ -1,0 +1,8795 @@
+{
+  "stations": [
+    {
+      "id": "940GZZLUHAW",
+      "name": "Harrow & Wealdstone",
+      "pos": {
+        "lat": 51.592268,
+        "lon": -0.335217
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUKEN",
+      "name": "Kenton",
+      "pos": {
+        "lat": 51.581756,
+        "lon": -0.31691
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUSKT",
+      "name": "South Kenton",
+      "pos": {
+        "lat": 51.570232,
+        "lon": -0.308433
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUNWY",
+      "name": "North Wembley",
+      "pos": {
+        "lat": 51.562551,
+        "lon": -0.304
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUWYC",
+      "name": "Wembley Central",
+      "pos": {
+        "lat": 51.552304,
+        "lon": -0.296852
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUSGP",
+      "name": "Stonebridge Park",
+      "pos": {
+        "lat": 51.543959,
+        "lon": -0.275892
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUHSN",
+      "name": "Harlesden",
+      "pos": {
+        "lat": 51.53631,
+        "lon": -0.257883
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUWJN",
+      "name": "Willesden Junction",
+      "pos": {
+        "lat": 51.532259,
+        "lon": -0.244283
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUKSL",
+      "name": "Kensal Green",
+      "pos": {
+        "lat": 51.530539,
+        "lon": -0.225016
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUQPS",
+      "name": "Queen's Park",
+      "pos": {
+        "lat": 51.534158,
+        "lon": -0.204574
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUKPK",
+      "name": "Kilburn Park",
+      "pos": {
+        "lat": 51.534979,
+        "lon": -0.194232
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUMVL",
+      "name": "Maida Vale",
+      "pos": {
+        "lat": 51.529777,
+        "lon": -0.185758
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUWKA",
+      "name": "Warwick Avenue",
+      "pos": {
+        "lat": 51.523263,
+        "lon": -0.183783
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUPAC",
+      "name": "Paddington",
+      "pos": {
+        "lat": 51.516581,
+        "lon": -0.175689
+      },
+      "lines": [
+        "bakerloo",
+        "circle",
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUERB",
+      "name": "Edgware Road (Bakerloo)",
+      "pos": {
+        "lat": 51.520299,
+        "lon": -0.17015
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUMYB",
+      "name": "Marylebone",
+      "pos": {
+        "lat": 51.522322,
+        "lon": -0.163207
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUBST",
+      "name": "Baker Street",
+      "pos": {
+        "lat": 51.522883,
+        "lon": -0.15713
+      },
+      "lines": [
+        "bakerloo",
+        "circle",
+        "hammersmith-city",
+        "jubilee",
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLURGP",
+      "name": "Regent's Park",
+      "pos": {
+        "lat": 51.523344,
+        "lon": -0.146444
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUOXC",
+      "name": "Oxford Circus",
+      "pos": {
+        "lat": 51.515224,
+        "lon": -0.141903
+      },
+      "lines": [
+        "bakerloo",
+        "central",
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUPCC",
+      "name": "Piccadilly Circus",
+      "pos": {
+        "lat": 51.51005,
+        "lon": -0.133798
+      },
+      "lines": [
+        "bakerloo",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUCHX",
+      "name": "Charing Cross",
+      "pos": {
+        "lat": 51.50741,
+        "lon": -0.127277
+      },
+      "lines": [
+        "bakerloo",
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUEMB",
+      "name": "Embankment",
+      "pos": {
+        "lat": 51.507058,
+        "lon": -0.122666
+      },
+      "lines": [
+        "bakerloo",
+        "circle",
+        "district",
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUWLO",
+      "name": "Waterloo",
+      "pos": {
+        "lat": 51.503299,
+        "lon": -0.11478
+      },
+      "lines": [
+        "bakerloo",
+        "jubilee",
+        "northern",
+        "waterloo-city"
+      ]
+    },
+    {
+      "id": "940GZZLULBN",
+      "name": "Lambeth North",
+      "pos": {
+        "lat": 51.498808,
+        "lon": -0.112315
+      },
+      "lines": [
+        "bakerloo"
+      ]
+    },
+    {
+      "id": "940GZZLUEAC",
+      "name": "Elephant & Castle",
+      "pos": {
+        "lat": 51.494536,
+        "lon": -0.100606
+      },
+      "lines": [
+        "bakerloo",
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUEPG",
+      "name": "Epping",
+      "pos": {
+        "lat": 51.69368,
+        "lon": 0.113767
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUTHB",
+      "name": "Theydon Bois",
+      "pos": {
+        "lat": 51.671759,
+        "lon": 0.103085
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUDBN",
+      "name": "Debden",
+      "pos": {
+        "lat": 51.645386,
+        "lon": 0.083782
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLULGN",
+      "name": "Loughton",
+      "pos": {
+        "lat": 51.641443,
+        "lon": 0.055476
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUBKH",
+      "name": "Buckhurst Hill",
+      "pos": {
+        "lat": 51.626605,
+        "lon": 0.046757
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUWOF",
+      "name": "Woodford",
+      "pos": {
+        "lat": 51.606899,
+        "lon": 0.03397
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUSWF",
+      "name": "South Woodford",
+      "pos": {
+        "lat": 51.591907,
+        "lon": 0.027338
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUSNB",
+      "name": "Snaresbrook",
+      "pos": {
+        "lat": 51.580678,
+        "lon": 0.02144
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLULYS",
+      "name": "Leytonstone",
+      "pos": {
+        "lat": 51.568324,
+        "lon": 0.008194
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLULYN",
+      "name": "Leyton",
+      "pos": {
+        "lat": 51.556589,
+        "lon": -0.005523
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUSTD",
+      "name": "Stratford",
+      "pos": {
+        "lat": 51.541806,
+        "lon": -0.003458
+      },
+      "lines": [
+        "central",
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUMED",
+      "name": "Mile End",
+      "pos": {
+        "lat": 51.525122,
+        "lon": -0.03364
+      },
+      "lines": [
+        "central",
+        "district",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUBLG",
+      "name": "Bethnal Green",
+      "pos": {
+        "lat": 51.527222,
+        "lon": -0.055506
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLULVT",
+      "name": "Liverpool Street",
+      "pos": {
+        "lat": 51.517372,
+        "lon": -0.083182
+      },
+      "lines": [
+        "central",
+        "circle",
+        "hammersmith-city",
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUBNK",
+      "name": "Bank",
+      "pos": {
+        "lat": 51.51225,
+        "lon": -0.087792
+      },
+      "lines": [
+        "central",
+        "northern",
+        "waterloo-city"
+      ]
+    },
+    {
+      "id": "940GZZLUSPU",
+      "name": "St. Paul's",
+      "pos": {
+        "lat": 51.514936,
+        "lon": -0.097567
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUCHL",
+      "name": "Chancery Lane",
+      "pos": {
+        "lat": 51.518247,
+        "lon": -0.111583
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUHBN",
+      "name": "Holborn",
+      "pos": {
+        "lat": 51.51758,
+        "lon": -0.120475
+      },
+      "lines": [
+        "central",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUTCR",
+      "name": "Tottenham Court Road",
+      "pos": {
+        "lat": 51.516426,
+        "lon": -0.13041
+      },
+      "lines": [
+        "central",
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUBND",
+      "name": "Bond Street",
+      "pos": {
+        "lat": 51.514304,
+        "lon": -0.149723
+      },
+      "lines": [
+        "central",
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUMBA",
+      "name": "Marble Arch",
+      "pos": {
+        "lat": 51.513424,
+        "lon": -0.158953
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLULGT",
+      "name": "Lancaster Gate",
+      "pos": {
+        "lat": 51.511723,
+        "lon": -0.175494
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUQWY",
+      "name": "Queensway",
+      "pos": {
+        "lat": 51.510312,
+        "lon": -0.187152
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUNHG",
+      "name": "Notting Hill Gate",
+      "pos": {
+        "lat": 51.509128,
+        "lon": -0.196104
+      },
+      "lines": [
+        "central",
+        "circle",
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUHPK",
+      "name": "Holland Park",
+      "pos": {
+        "lat": 51.507143,
+        "lon": -0.205679
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUSBC",
+      "name": "Shepherd's Bush (Central)",
+      "pos": {
+        "lat": 51.504376,
+        "lon": -0.218813
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUWCY",
+      "name": "White City",
+      "pos": {
+        "lat": 51.511959,
+        "lon": -0.224297
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUEAN",
+      "name": "East Acton",
+      "pos": {
+        "lat": 51.516612,
+        "lon": -0.247248
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUNAN",
+      "name": "North Acton",
+      "pos": {
+        "lat": 51.523524,
+        "lon": -0.259755
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUHGR",
+      "name": "Hanger Lane",
+      "pos": {
+        "lat": 51.530177,
+        "lon": -0.292704
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUPVL",
+      "name": "Perivale",
+      "pos": {
+        "lat": 51.536717,
+        "lon": -0.323446
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUGFD",
+      "name": "Greenford",
+      "pos": {
+        "lat": 51.542424,
+        "lon": -0.34605
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUNHT",
+      "name": "Northolt",
+      "pos": {
+        "lat": 51.548236,
+        "lon": -0.368699
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUSRP",
+      "name": "South Ruislip",
+      "pos": {
+        "lat": 51.556853,
+        "lon": -0.398915
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLURSG",
+      "name": "Ruislip Gardens",
+      "pos": {
+        "lat": 51.560736,
+        "lon": -0.41071
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUWRP",
+      "name": "West Ruislip",
+      "pos": {
+        "lat": 51.569688,
+        "lon": -0.437886
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUHLT",
+      "name": "Hainault",
+      "pos": {
+        "lat": 51.603659,
+        "lon": 0.093482
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUFLP",
+      "name": "Fairlop",
+      "pos": {
+        "lat": 51.595618,
+        "lon": 0.091004
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUBKE",
+      "name": "Barkingside",
+      "pos": {
+        "lat": 51.585689,
+        "lon": 0.088585
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUNBP",
+      "name": "Newbury Park",
+      "pos": {
+        "lat": 51.575726,
+        "lon": 0.090004
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUGTH",
+      "name": "Gants Hill",
+      "pos": {
+        "lat": 51.576544,
+        "lon": 0.066185
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLURBG",
+      "name": "Redbridge",
+      "pos": {
+        "lat": 51.576243,
+        "lon": 0.04536
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUWSD",
+      "name": "Wanstead",
+      "pos": {
+        "lat": 51.575501,
+        "lon": 0.028527
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUGGH",
+      "name": "Grange Hill",
+      "pos": {
+        "lat": 51.613378,
+        "lon": 0.092066
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUCWL",
+      "name": "Chigwell",
+      "pos": {
+        "lat": 51.617916,
+        "lon": 0.075041
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLURVY",
+      "name": "Roding Valley",
+      "pos": {
+        "lat": 51.617199,
+        "lon": 0.043647
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUWTA",
+      "name": "West Acton",
+      "pos": {
+        "lat": 51.518001,
+        "lon": -0.28098
+      },
+      "lines": [
+        "central"
+      ]
+    },
+    {
+      "id": "940GZZLUEBY",
+      "name": "Ealing Broadway",
+      "pos": {
+        "lat": 51.515017,
+        "lon": -0.301457
+      },
+      "lines": [
+        "central",
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUERC",
+      "name": "Edgware Road (Circle Line)",
+      "pos": {
+        "lat": 51.519858,
+        "lon": -0.167832
+      },
+      "lines": [
+        "circle",
+        "district",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUBWT",
+      "name": "Bayswater",
+      "pos": {
+        "lat": 51.512284,
+        "lon": -0.187938
+      },
+      "lines": [
+        "circle",
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUHSK",
+      "name": "High Street Kensington",
+      "pos": {
+        "lat": 51.501055,
+        "lon": -0.192792
+      },
+      "lines": [
+        "circle",
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUGTR",
+      "name": "Gloucester Road",
+      "pos": {
+        "lat": 51.494316,
+        "lon": -0.182658
+      },
+      "lines": [
+        "circle",
+        "district",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUSKS",
+      "name": "South Kensington",
+      "pos": {
+        "lat": 51.494094,
+        "lon": -0.174138
+      },
+      "lines": [
+        "circle",
+        "district",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUSSQ",
+      "name": "Sloane Square",
+      "pos": {
+        "lat": 51.49227,
+        "lon": -0.156377
+      },
+      "lines": [
+        "circle",
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUVIC",
+      "name": "Victoria",
+      "pos": {
+        "lat": 51.496359,
+        "lon": -0.143102
+      },
+      "lines": [
+        "circle",
+        "district",
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUSJP",
+      "name": "St. James's Park",
+      "pos": {
+        "lat": 51.499544,
+        "lon": -0.133608
+      },
+      "lines": [
+        "circle",
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUWSM",
+      "name": "Westminster",
+      "pos": {
+        "lat": 51.50132,
+        "lon": -0.124861
+      },
+      "lines": [
+        "circle",
+        "district",
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUTMP",
+      "name": "Temple",
+      "pos": {
+        "lat": 51.511006,
+        "lon": -0.11426
+      },
+      "lines": [
+        "circle",
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUBKF",
+      "name": "Blackfriars",
+      "pos": {
+        "lat": 51.511581,
+        "lon": -0.103659
+      },
+      "lines": [
+        "circle",
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUMSH",
+      "name": "Mansion House",
+      "pos": {
+        "lat": 51.512117,
+        "lon": -0.094009
+      },
+      "lines": [
+        "circle",
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUCST",
+      "name": "Cannon Street",
+      "pos": {
+        "lat": 51.51151,
+        "lon": -0.090432
+      },
+      "lines": [
+        "circle",
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUMMT",
+      "name": "Monument",
+      "pos": {
+        "lat": 51.5107,
+        "lon": -0.085969
+      },
+      "lines": [
+        "circle",
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUTWH",
+      "name": "Tower Hill",
+      "pos": {
+        "lat": 51.509971,
+        "lon": -0.076546
+      },
+      "lines": [
+        "circle",
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUALD",
+      "name": "Aldgate",
+      "pos": {
+        "lat": 51.514246,
+        "lon": -0.075689
+      },
+      "lines": [
+        "circle",
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUMGT",
+      "name": "Moorgate",
+      "pos": {
+        "lat": 51.518176,
+        "lon": -0.088322
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city",
+        "metropolitan",
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUBBN",
+      "name": "Barbican",
+      "pos": {
+        "lat": 51.520275,
+        "lon": -0.097993
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city",
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUFCN",
+      "name": "Farringdon",
+      "pos": {
+        "lat": 51.520252,
+        "lon": -0.104913
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city",
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUKSX",
+      "name": "King's Cross St. Pancras",
+      "pos": {
+        "lat": 51.530663,
+        "lon": -0.123194
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city",
+        "metropolitan",
+        "northern",
+        "piccadilly",
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUESQ",
+      "name": "Euston Square",
+      "pos": {
+        "lat": 51.525604,
+        "lon": -0.135829
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city",
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUGPS",
+      "name": "Great Portland Street",
+      "pos": {
+        "lat": 51.52384,
+        "lon": -0.144262
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city",
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUPAH",
+      "name": "Paddington (H&C Line)-Underground",
+      "pos": {
+        "lat": 51.518187,
+        "lon": -0.178306
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLURYO",
+      "name": "Royal Oak",
+      "pos": {
+        "lat": 51.519113,
+        "lon": -0.188748
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUWSP",
+      "name": "Westbourne Park",
+      "pos": {
+        "lat": 51.52111,
+        "lon": -0.201065
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLULAD",
+      "name": "Ladbroke Grove",
+      "pos": {
+        "lat": 51.517449,
+        "lon": -0.210391
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLULRD",
+      "name": "Latimer Road",
+      "pos": {
+        "lat": 51.513389,
+        "lon": -0.217799
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUWLA",
+      "name": "Wood Lane",
+      "pos": {
+        "lat": 51.509669,
+        "lon": -0.22453
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUSBM",
+      "name": "Shepherd's Bush Market",
+      "pos": {
+        "lat": 51.505579,
+        "lon": -0.226375
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUGHK",
+      "name": "Goldhawk Road",
+      "pos": {
+        "lat": 51.502005,
+        "lon": -0.226715
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUHSC",
+      "name": "Hammersmith (H&C Line)",
+      "pos": {
+        "lat": 51.49339,
+        "lon": -0.22503
+      },
+      "lines": [
+        "circle",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUUPM",
+      "name": "Upminster",
+      "pos": {
+        "lat": 51.559063,
+        "lon": 0.250882
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUUPB",
+      "name": "Upminster Bridge",
+      "pos": {
+        "lat": 51.55856,
+        "lon": 0.235809
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUHCH",
+      "name": "Hornchurch",
+      "pos": {
+        "lat": 51.554093,
+        "lon": 0.219116
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUEPK",
+      "name": "Elm Park",
+      "pos": {
+        "lat": 51.549775,
+        "lon": 0.19864
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUDGE",
+      "name": "Dagenham East",
+      "pos": {
+        "lat": 51.544096,
+        "lon": 0.166017
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUDGY",
+      "name": "Dagenham Heathway",
+      "pos": {
+        "lat": 51.541639,
+        "lon": 0.147527
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUBEC",
+      "name": "Becontree",
+      "pos": {
+        "lat": 51.540331,
+        "lon": 0.127016
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUUPY",
+      "name": "Upney",
+      "pos": {
+        "lat": 51.538372,
+        "lon": 0.10153
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUBKG",
+      "name": "Barking",
+      "pos": {
+        "lat": 51.539321,
+        "lon": 0.081053
+      },
+      "lines": [
+        "district",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUEHM",
+      "name": "East Ham",
+      "pos": {
+        "lat": 51.538948,
+        "lon": 0.051186
+      },
+      "lines": [
+        "district",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUUPK",
+      "name": "Upton Park",
+      "pos": {
+        "lat": 51.53534,
+        "lon": 0.035263
+      },
+      "lines": [
+        "district",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUPLW",
+      "name": "Plaistow",
+      "pos": {
+        "lat": 51.531341,
+        "lon": 0.017451
+      },
+      "lines": [
+        "district",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUWHM",
+      "name": "West Ham",
+      "pos": {
+        "lat": 51.528136,
+        "lon": 0.005055
+      },
+      "lines": [
+        "district",
+        "hammersmith-city",
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUBBB",
+      "name": "Bromley-by-Bow",
+      "pos": {
+        "lat": 51.524839,
+        "lon": -0.011538
+      },
+      "lines": [
+        "district",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUBWR",
+      "name": "Bow Road",
+      "pos": {
+        "lat": 51.52694,
+        "lon": -0.025128
+      },
+      "lines": [
+        "district",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUSGN",
+      "name": "Stepney Green",
+      "pos": {
+        "lat": 51.521858,
+        "lon": -0.046596
+      },
+      "lines": [
+        "district",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUWPL",
+      "name": "Whitechapel",
+      "pos": {
+        "lat": 51.519518,
+        "lon": -0.059971
+      },
+      "lines": [
+        "district",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUADE",
+      "name": "Aldgate East",
+      "pos": {
+        "lat": 51.515037,
+        "lon": -0.072384
+      },
+      "lines": [
+        "district",
+        "hammersmith-city"
+      ]
+    },
+    {
+      "id": "940GZZLUECT",
+      "name": "Earl's Court",
+      "pos": {
+        "lat": 51.492063,
+        "lon": -0.193378
+      },
+      "lines": [
+        "district",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUWKN",
+      "name": "West Kensington",
+      "pos": {
+        "lat": 51.490459,
+        "lon": -0.206636
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUBSC",
+      "name": "Barons Court",
+      "pos": {
+        "lat": 51.490311,
+        "lon": -0.213427
+      },
+      "lines": [
+        "district",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUHSD",
+      "name": "Hammersmith (Dist&Picc Line)",
+      "pos": {
+        "lat": 51.4923,
+        "lon": -0.22362
+      },
+      "lines": [
+        "district",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLURVP",
+      "name": "Ravenscourt Park",
+      "pos": {
+        "lat": 51.494122,
+        "lon": -0.235881
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUSFB",
+      "name": "Stamford Brook",
+      "pos": {
+        "lat": 51.494917,
+        "lon": -0.245704
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUTNG",
+      "name": "Turnham Green",
+      "pos": {
+        "lat": 51.495148,
+        "lon": -0.254555
+      },
+      "lines": [
+        "district",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUCWP",
+      "name": "Chiswick Park",
+      "pos": {
+        "lat": 51.494627,
+        "lon": -0.267972
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUACT",
+      "name": "Acton Town",
+      "pos": {
+        "lat": 51.503057,
+        "lon": -0.280462
+      },
+      "lines": [
+        "district",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUECM",
+      "name": "Ealing Common",
+      "pos": {
+        "lat": 51.51014,
+        "lon": -0.288265
+      },
+      "lines": [
+        "district",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUGBY",
+      "name": "Gunnersbury",
+      "pos": {
+        "lat": 51.491803,
+        "lon": -0.275267
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUKWG",
+      "name": "Kew Gardens",
+      "pos": {
+        "lat": 51.477058,
+        "lon": -0.285241
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLURMD",
+      "name": "Richmond",
+      "pos": {
+        "lat": 51.463237,
+        "lon": -0.301336
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUWBN",
+      "name": "West Brompton",
+      "pos": {
+        "lat": 51.487268,
+        "lon": -0.195599
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUFBY",
+      "name": "Fulham Broadway",
+      "pos": {
+        "lat": 51.480081,
+        "lon": -0.195422
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUPSG",
+      "name": "Parsons Green",
+      "pos": {
+        "lat": 51.475277,
+        "lon": -0.20117
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUPYB",
+      "name": "Putney Bridge",
+      "pos": {
+        "lat": 51.468262,
+        "lon": -0.208731
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUEPY",
+      "name": "East Putney",
+      "pos": {
+        "lat": 51.459205,
+        "lon": -0.211
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUSFS",
+      "name": "Southfields",
+      "pos": {
+        "lat": 51.445073,
+        "lon": -0.206602
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUWIP",
+      "name": "Wimbledon Park",
+      "pos": {
+        "lat": 51.434573,
+        "lon": -0.199719
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUWIM",
+      "name": "Wimbledon",
+      "pos": {
+        "lat": 51.421207,
+        "lon": -0.206573
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUKOY",
+      "name": "Kensington (Olympia)",
+      "pos": {
+        "lat": 51.497624,
+        "lon": -0.210015
+      },
+      "lines": [
+        "district"
+      ]
+    },
+    {
+      "id": "940GZZLUCGT",
+      "name": "Canning Town",
+      "pos": {
+        "lat": 51.513584,
+        "lon": 0.008322
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUNGW",
+      "name": "North Greenwich",
+      "pos": {
+        "lat": 51.50047,
+        "lon": 0.004287
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUCYF",
+      "name": "Canary Wharf",
+      "pos": {
+        "lat": 51.503488,
+        "lon": -0.018246
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUCWR",
+      "name": "Canada Water",
+      "pos": {
+        "lat": 51.497931,
+        "lon": -0.049405
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUBMY",
+      "name": "Bermondsey",
+      "pos": {
+        "lat": 51.49775,
+        "lon": -0.063993
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLULNB",
+      "name": "London Bridge",
+      "pos": {
+        "lat": 51.505721,
+        "lon": -0.088873
+      },
+      "lines": [
+        "jubilee",
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUSWK",
+      "name": "Southwark",
+      "pos": {
+        "lat": 51.50427,
+        "lon": -0.105331
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUGPK",
+      "name": "Green Park",
+      "pos": {
+        "lat": 51.506947,
+        "lon": -0.142787
+      },
+      "lines": [
+        "jubilee",
+        "piccadilly",
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUSJW",
+      "name": "St. John's Wood",
+      "pos": {
+        "lat": 51.534521,
+        "lon": -0.173948
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUSWC",
+      "name": "Swiss Cottage",
+      "pos": {
+        "lat": 51.543681,
+        "lon": -0.174894
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUFYR",
+      "name": "Finchley Road",
+      "pos": {
+        "lat": 51.546825,
+        "lon": -0.179845
+      },
+      "lines": [
+        "jubilee",
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUWHP",
+      "name": "West Hampstead",
+      "pos": {
+        "lat": 51.546638,
+        "lon": -0.191059
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUKBN",
+      "name": "Kilburn",
+      "pos": {
+        "lat": 51.547183,
+        "lon": -0.204248
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUWIG",
+      "name": "Willesden Green",
+      "pos": {
+        "lat": 51.549146,
+        "lon": -0.221537
+      },
+      "lines": [
+        "jubilee",
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUDOH",
+      "name": "Dollis Hill",
+      "pos": {
+        "lat": 51.551955,
+        "lon": -0.239068
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUNDN",
+      "name": "Neasden",
+      "pos": {
+        "lat": 51.553986,
+        "lon": -0.249837
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUWYP",
+      "name": "Wembley Park",
+      "pos": {
+        "lat": 51.563198,
+        "lon": -0.279262
+      },
+      "lines": [
+        "jubilee",
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUKBY",
+      "name": "Kingsbury",
+      "pos": {
+        "lat": 51.584845,
+        "lon": -0.27879
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUQBY",
+      "name": "Queensbury",
+      "pos": {
+        "lat": 51.594188,
+        "lon": -0.286219
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUCPK",
+      "name": "Canons Park",
+      "pos": {
+        "lat": 51.607701,
+        "lon": -0.294693
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUSTM",
+      "name": "Stanmore",
+      "pos": {
+        "lat": 51.619839,
+        "lon": -0.303266
+      },
+      "lines": [
+        "jubilee"
+      ]
+    },
+    {
+      "id": "940GZZLUPRD",
+      "name": "Preston Road",
+      "pos": {
+        "lat": 51.571972,
+        "lon": -0.295107
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUNKP",
+      "name": "Northwick Park",
+      "pos": {
+        "lat": 51.578481,
+        "lon": -0.318056
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUHOH",
+      "name": "Harrow-on-the-Hill",
+      "pos": {
+        "lat": 51.579195,
+        "lon": -0.337225
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUNHA",
+      "name": "North Harrow",
+      "pos": {
+        "lat": 51.584872,
+        "lon": -0.362408
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUPNR",
+      "name": "Pinner",
+      "pos": {
+        "lat": 51.592901,
+        "lon": -0.381161
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUNWH",
+      "name": "Northwood Hills",
+      "pos": {
+        "lat": 51.600572,
+        "lon": -0.409464
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUNOW",
+      "name": "Northwood",
+      "pos": {
+        "lat": 51.611053,
+        "lon": -0.423829
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUMPK",
+      "name": "Moor Park",
+      "pos": {
+        "lat": 51.629845,
+        "lon": -0.432454
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLURKW",
+      "name": "Rickmansworth",
+      "pos": {
+        "lat": 51.640207,
+        "lon": -0.473703
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUCYD",
+      "name": "Chorleywood",
+      "pos": {
+        "lat": 51.654358,
+        "lon": -0.518461
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUCAL",
+      "name": "Chalfont & Latimer",
+      "pos": {
+        "lat": 51.667985,
+        "lon": -0.560689
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUCSM",
+      "name": "Chesham",
+      "pos": {
+        "lat": 51.705208,
+        "lon": -0.611247
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUAMS",
+      "name": "Amersham",
+      "pos": {
+        "lat": 51.674126,
+        "lon": -0.607714
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUWHW",
+      "name": "West Harrow",
+      "pos": {
+        "lat": 51.57971,
+        "lon": -0.3534
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLURYL",
+      "name": "Rayners Lane",
+      "pos": {
+        "lat": 51.575147,
+        "lon": -0.371127
+      },
+      "lines": [
+        "metropolitan",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUEAE",
+      "name": "Eastcote",
+      "pos": {
+        "lat": 51.576506,
+        "lon": -0.397373
+      },
+      "lines": [
+        "metropolitan",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLURSM",
+      "name": "Ruislip Manor",
+      "pos": {
+        "lat": 51.573202,
+        "lon": -0.412973
+      },
+      "lines": [
+        "metropolitan",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLURSP",
+      "name": "Ruislip",
+      "pos": {
+        "lat": 51.571354,
+        "lon": -0.421898
+      },
+      "lines": [
+        "metropolitan",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUICK",
+      "name": "Ickenham",
+      "pos": {
+        "lat": 51.561992,
+        "lon": -0.442001
+      },
+      "lines": [
+        "metropolitan",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUHGD",
+      "name": "Hillingdon",
+      "pos": {
+        "lat": 51.553715,
+        "lon": -0.449828
+      },
+      "lines": [
+        "metropolitan",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUUXB",
+      "name": "Uxbridge",
+      "pos": {
+        "lat": 51.546565,
+        "lon": -0.477949
+      },
+      "lines": [
+        "metropolitan",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUCXY",
+      "name": "Croxley",
+      "pos": {
+        "lat": 51.647044,
+        "lon": -0.441718
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUWAF",
+      "name": "Watford",
+      "pos": {
+        "lat": 51.657446,
+        "lon": -0.417377
+      },
+      "lines": [
+        "metropolitan"
+      ]
+    },
+    {
+      "id": "940GZZLUHBT",
+      "name": "High Barnet",
+      "pos": {
+        "lat": 51.650541,
+        "lon": -0.194298
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUTAW",
+      "name": "Totteridge & Whetstone",
+      "pos": {
+        "lat": 51.630597,
+        "lon": -0.17921
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUWOP",
+      "name": "Woodside Park",
+      "pos": {
+        "lat": 51.618014,
+        "lon": -0.18542
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUWFN",
+      "name": "West Finchley",
+      "pos": {
+        "lat": 51.609426,
+        "lon": -0.188362
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUFYC",
+      "name": "Finchley Central",
+      "pos": {
+        "lat": 51.600921,
+        "lon": -0.192527
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUEFY",
+      "name": "East Finchley",
+      "pos": {
+        "lat": 51.587131,
+        "lon": -0.165012
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUHGT",
+      "name": "Highgate",
+      "pos": {
+        "lat": 51.577532,
+        "lon": -0.145857
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUACY",
+      "name": "Archway",
+      "pos": {
+        "lat": 51.565478,
+        "lon": -0.134819
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUTFP",
+      "name": "Tufnell Park",
+      "pos": {
+        "lat": 51.556822,
+        "lon": -0.138433
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUKSH",
+      "name": "Kentish Town",
+      "pos": {
+        "lat": 51.550312,
+        "lon": -0.140733
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUCTN",
+      "name": "Camden Town",
+      "pos": {
+        "lat": 51.539292,
+        "lon": -0.14274
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUMTC",
+      "name": "Mornington Crescent",
+      "pos": {
+        "lat": 51.534679,
+        "lon": -0.138789
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUEUS",
+      "name": "Euston",
+      "pos": {
+        "lat": 51.528089,
+        "lon": -0.132066
+      },
+      "lines": [
+        "northern",
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUWRR",
+      "name": "Warren Street",
+      "pos": {
+        "lat": 51.524951,
+        "lon": -0.138321
+      },
+      "lines": [
+        "northern",
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUGDG",
+      "name": "Goodge Street",
+      "pos": {
+        "lat": 51.520599,
+        "lon": -0.134361
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLULSQ",
+      "name": "Leicester Square",
+      "pos": {
+        "lat": 51.511386,
+        "lon": -0.128426
+      },
+      "lines": [
+        "northern",
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUKNG",
+      "name": "Kennington",
+      "pos": {
+        "lat": 51.488337,
+        "lon": -0.105963
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUOVL",
+      "name": "Oval",
+      "pos": {
+        "lat": 51.48185,
+        "lon": -0.112439
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUSKW",
+      "name": "Stockwell",
+      "pos": {
+        "lat": 51.472184,
+        "lon": -0.122644
+      },
+      "lines": [
+        "northern",
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUCPN",
+      "name": "Clapham North",
+      "pos": {
+        "lat": 51.465135,
+        "lon": -0.130016
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUCPC",
+      "name": "Clapham Common",
+      "pos": {
+        "lat": 51.461742,
+        "lon": -0.138317
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUCPS",
+      "name": "Clapham South",
+      "pos": {
+        "lat": 51.452654,
+        "lon": -0.147582
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUBLM",
+      "name": "Balham",
+      "pos": {
+        "lat": 51.443288,
+        "lon": -0.152997
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUTBC",
+      "name": "Tooting Bec",
+      "pos": {
+        "lat": 51.435678,
+        "lon": -0.159736
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUTBY",
+      "name": "Tooting Broadway",
+      "pos": {
+        "lat": 51.42763,
+        "lon": -0.168374
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUCSD",
+      "name": "Colliers Wood",
+      "pos": {
+        "lat": 51.41816,
+        "lon": -0.178086
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUSWN",
+      "name": "South Wimbledon",
+      "pos": {
+        "lat": 51.415309,
+        "lon": -0.192005
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUMDN",
+      "name": "Morden",
+      "pos": {
+        "lat": 51.402142,
+        "lon": -0.194839
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUAGL",
+      "name": "Angel",
+      "pos": {
+        "lat": 51.532624,
+        "lon": -0.105898
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUODS",
+      "name": "Old Street",
+      "pos": {
+        "lat": 51.525864,
+        "lon": -0.08777
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUBOR",
+      "name": "Borough",
+      "pos": {
+        "lat": 51.501199,
+        "lon": -0.09337
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUEGW",
+      "name": "Edgware",
+      "pos": {
+        "lat": 51.613653,
+        "lon": -0.274928
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUBTK",
+      "name": "Burnt Oak",
+      "pos": {
+        "lat": 51.602774,
+        "lon": -0.264048
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUCND",
+      "name": "Colindale",
+      "pos": {
+        "lat": 51.595424,
+        "lon": -0.249919
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUHCL",
+      "name": "Hendon Central",
+      "pos": {
+        "lat": 51.583301,
+        "lon": -0.226424
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUBTX",
+      "name": "Brent Cross",
+      "pos": {
+        "lat": 51.57665,
+        "lon": -0.213622
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUGGN",
+      "name": "Golders Green",
+      "pos": {
+        "lat": 51.572259,
+        "lon": -0.194039
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUHTD",
+      "name": "Hampstead",
+      "pos": {
+        "lat": 51.556239,
+        "lon": -0.177464
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUBZP",
+      "name": "Belsize Park",
+      "pos": {
+        "lat": 51.550311,
+        "lon": -0.164648
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUCFM",
+      "name": "Chalk Farm",
+      "pos": {
+        "lat": 51.544118,
+        "lon": -0.153388
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUMHL",
+      "name": "Mill Hill East",
+      "pos": {
+        "lat": 51.608229,
+        "lon": -0.209986
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZNEUGST",
+      "name": "Nine Elms",
+      "pos": {
+        "lat": 51.479912,
+        "lon": -0.128476
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZBPSUST",
+      "name": "Battersea Power Station",
+      "pos": {
+        "lat": 51.479932,
+        "lon": -0.142142
+      },
+      "lines": [
+        "northern"
+      ]
+    },
+    {
+      "id": "940GZZLUCKS",
+      "name": "Cockfosters",
+      "pos": {
+        "lat": 51.65152,
+        "lon": -0.149171
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUOAK",
+      "name": "Oakwood",
+      "pos": {
+        "lat": 51.647726,
+        "lon": -0.132182
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUSGT",
+      "name": "Southgate",
+      "pos": {
+        "lat": 51.632315,
+        "lon": -0.127816
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUASG",
+      "name": "Arnos Grove",
+      "pos": {
+        "lat": 51.616446,
+        "lon": -0.133062
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUBDS",
+      "name": "Bounds Green",
+      "pos": {
+        "lat": 51.607034,
+        "lon": -0.124235
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUWOG",
+      "name": "Wood Green",
+      "pos": {
+        "lat": 51.597479,
+        "lon": -0.109886
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUTPN",
+      "name": "Turnpike Lane",
+      "pos": {
+        "lat": 51.590272,
+        "lon": -0.102953
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUMRH",
+      "name": "Manor House",
+      "pos": {
+        "lat": 51.570738,
+        "lon": -0.096118
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUFPK",
+      "name": "Finsbury Park",
+      "pos": {
+        "lat": 51.564158,
+        "lon": -0.106825
+      },
+      "lines": [
+        "piccadilly",
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUASL",
+      "name": "Arsenal",
+      "pos": {
+        "lat": 51.558655,
+        "lon": -0.107457
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUHWY",
+      "name": "Holloway Road",
+      "pos": {
+        "lat": 51.552697,
+        "lon": -0.113244
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUCAR",
+      "name": "Caledonian Road",
+      "pos": {
+        "lat": 51.548519,
+        "lon": -0.118493
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLURSQ",
+      "name": "Russell Square",
+      "pos": {
+        "lat": 51.523073,
+        "lon": -0.124285
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUCGN",
+      "name": "Covent Garden",
+      "pos": {
+        "lat": 51.513093,
+        "lon": -0.124436
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUHPC",
+      "name": "Hyde Park Corner",
+      "pos": {
+        "lat": 51.503035,
+        "lon": -0.152441
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUKNB",
+      "name": "Knightsbridge",
+      "pos": {
+        "lat": 51.501669,
+        "lon": -0.160508
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUNEN",
+      "name": "North Ealing",
+      "pos": {
+        "lat": 51.517505,
+        "lon": -0.288868
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUPKR",
+      "name": "Park Royal",
+      "pos": {
+        "lat": 51.527123,
+        "lon": -0.284341
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUALP",
+      "name": "Alperton",
+      "pos": {
+        "lat": 51.540627,
+        "lon": -0.29961
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUSUT",
+      "name": "Sudbury Town",
+      "pos": {
+        "lat": 51.550815,
+        "lon": -0.315745
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUSUH",
+      "name": "Sudbury Hill",
+      "pos": {
+        "lat": 51.556946,
+        "lon": -0.336435
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUSHH",
+      "name": "South Harrow",
+      "pos": {
+        "lat": 51.564888,
+        "lon": -0.352492
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUSEA",
+      "name": "South Ealing",
+      "pos": {
+        "lat": 51.501003,
+        "lon": -0.307424
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUNFD",
+      "name": "Northfields",
+      "pos": {
+        "lat": 51.499319,
+        "lon": -0.314719
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUBOS",
+      "name": "Boston Manor",
+      "pos": {
+        "lat": 51.495635,
+        "lon": -0.324939
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUOSY",
+      "name": "Osterley",
+      "pos": {
+        "lat": 51.481274,
+        "lon": -0.352224
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUHWE",
+      "name": "Hounslow East",
+      "pos": {
+        "lat": 51.473213,
+        "lon": -0.356474
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUHWC",
+      "name": "Hounslow Central",
+      "pos": {
+        "lat": 51.471295,
+        "lon": -0.366578
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUHWT",
+      "name": "Hounslow West",
+      "pos": {
+        "lat": 51.473469,
+        "lon": -0.386544
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUHNX",
+      "name": "Hatton Cross",
+      "pos": {
+        "lat": 51.466747,
+        "lon": -0.423191
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUHRC",
+      "name": "Heathrow Terminals 2 & 3",
+      "pos": {
+        "lat": 51.471235,
+        "lon": -0.452265
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUHR5",
+      "name": "Heathrow Terminal 5",
+      "pos": {
+        "lat": 51.470052,
+        "lon": -0.49056
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUHR4",
+      "name": "Heathrow Terminal 4",
+      "pos": {
+        "lat": 51.458524,
+        "lon": -0.445771
+      },
+      "lines": [
+        "piccadilly"
+      ]
+    },
+    {
+      "id": "940GZZLUWWL",
+      "name": "Walthamstow Central",
+      "pos": {
+        "lat": 51.582965,
+        "lon": -0.019885
+      },
+      "lines": [
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUBLR",
+      "name": "Blackhorse Road",
+      "pos": {
+        "lat": 51.586919,
+        "lon": -0.04115
+      },
+      "lines": [
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUTMH",
+      "name": "Tottenham Hale",
+      "pos": {
+        "lat": 51.588108,
+        "lon": -0.060241
+      },
+      "lines": [
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUSVS",
+      "name": "Seven Sisters",
+      "pos": {
+        "lat": 51.58333,
+        "lon": -0.072584
+      },
+      "lines": [
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUHAI",
+      "name": "Highbury & Islington",
+      "pos": {
+        "lat": 51.54635,
+        "lon": -0.103324
+      },
+      "lines": [
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUPCO",
+      "name": "Pimlico",
+      "pos": {
+        "lat": 51.489097,
+        "lon": -0.133761
+      },
+      "lines": [
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUVXL",
+      "name": "Vauxhall",
+      "pos": {
+        "lat": 51.485743,
+        "lon": -0.124204
+      },
+      "lines": [
+        "victoria"
+      ]
+    },
+    {
+      "id": "940GZZLUBXN",
+      "name": "Brixton",
+      "pos": {
+        "lat": 51.462618,
+        "lon": -0.114888
+      },
+      "lines": [
+        "victoria"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUHAW",
+      "b": "940GZZLUKEN",
+      "path": [
+        {
+          "lat": 51.592268,
+          "lon": -0.335217
+        },
+        {
+          "lat": 51.581756,
+          "lon": -0.31691
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUKEN",
+      "b": "940GZZLUSKT",
+      "path": [
+        {
+          "lat": 51.581756,
+          "lon": -0.31691
+        },
+        {
+          "lat": 51.570232,
+          "lon": -0.308433
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUSKT",
+      "b": "940GZZLUNWY",
+      "path": [
+        {
+          "lat": 51.570232,
+          "lon": -0.308433
+        },
+        {
+          "lat": 51.562551,
+          "lon": -0.304
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUNWY",
+      "b": "940GZZLUWYC",
+      "path": [
+        {
+          "lat": 51.562551,
+          "lon": -0.304
+        },
+        {
+          "lat": 51.552304,
+          "lon": -0.296852
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUWYC",
+      "b": "940GZZLUSGP",
+      "path": [
+        {
+          "lat": 51.552304,
+          "lon": -0.296852
+        },
+        {
+          "lat": 51.543959,
+          "lon": -0.275892
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUSGP",
+      "b": "940GZZLUHSN",
+      "path": [
+        {
+          "lat": 51.543959,
+          "lon": -0.275892
+        },
+        {
+          "lat": 51.53631,
+          "lon": -0.257883
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUHSN",
+      "b": "940GZZLUWJN",
+      "path": [
+        {
+          "lat": 51.53631,
+          "lon": -0.257883
+        },
+        {
+          "lat": 51.532259,
+          "lon": -0.244283
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUWJN",
+      "b": "940GZZLUKSL",
+      "path": [
+        {
+          "lat": 51.532259,
+          "lon": -0.244283
+        },
+        {
+          "lat": 51.530539,
+          "lon": -0.225016
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUKSL",
+      "b": "940GZZLUQPS",
+      "path": [
+        {
+          "lat": 51.530539,
+          "lon": -0.225016
+        },
+        {
+          "lat": 51.534158,
+          "lon": -0.204574
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUQPS",
+      "b": "940GZZLUKPK",
+      "path": [
+        {
+          "lat": 51.534158,
+          "lon": -0.204574
+        },
+        {
+          "lat": 51.534979,
+          "lon": -0.194232
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUKPK",
+      "b": "940GZZLUMVL",
+      "path": [
+        {
+          "lat": 51.534979,
+          "lon": -0.194232
+        },
+        {
+          "lat": 51.529777,
+          "lon": -0.185758
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUMVL",
+      "b": "940GZZLUWKA",
+      "path": [
+        {
+          "lat": 51.529777,
+          "lon": -0.185758
+        },
+        {
+          "lat": 51.523263,
+          "lon": -0.183783
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUWKA",
+      "b": "940GZZLUPAC",
+      "path": [
+        {
+          "lat": 51.523263,
+          "lon": -0.183783
+        },
+        {
+          "lat": 51.516581,
+          "lon": -0.175689
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUPAC",
+      "b": "940GZZLUERB",
+      "path": [
+        {
+          "lat": 51.516581,
+          "lon": -0.175689
+        },
+        {
+          "lat": 51.520299,
+          "lon": -0.17015
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUERB",
+      "b": "940GZZLUMYB",
+      "path": [
+        {
+          "lat": 51.520299,
+          "lon": -0.17015
+        },
+        {
+          "lat": 51.522322,
+          "lon": -0.163207
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUMYB",
+      "b": "940GZZLUBST",
+      "path": [
+        {
+          "lat": 51.522322,
+          "lon": -0.163207
+        },
+        {
+          "lat": 51.522883,
+          "lon": -0.15713
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUBST",
+      "b": "940GZZLURGP",
+      "path": [
+        {
+          "lat": 51.522883,
+          "lon": -0.15713
+        },
+        {
+          "lat": 51.523344,
+          "lon": -0.146444
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLURGP",
+      "b": "940GZZLUOXC",
+      "path": [
+        {
+          "lat": 51.523344,
+          "lon": -0.146444
+        },
+        {
+          "lat": 51.515224,
+          "lon": -0.141903
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUOXC",
+      "b": "940GZZLUPCC",
+      "path": [
+        {
+          "lat": 51.515224,
+          "lon": -0.141903
+        },
+        {
+          "lat": 51.51005,
+          "lon": -0.133798
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUPCC",
+      "b": "940GZZLUCHX",
+      "path": [
+        {
+          "lat": 51.51005,
+          "lon": -0.133798
+        },
+        {
+          "lat": 51.50741,
+          "lon": -0.127277
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUCHX",
+      "b": "940GZZLUEMB",
+      "path": [
+        {
+          "lat": 51.50741,
+          "lon": -0.127277
+        },
+        {
+          "lat": 51.507058,
+          "lon": -0.122666
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUEMB",
+      "b": "940GZZLUWLO",
+      "path": [
+        {
+          "lat": 51.507058,
+          "lon": -0.122666
+        },
+        {
+          "lat": 51.503299,
+          "lon": -0.11478
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLUWLO",
+      "b": "940GZZLULBN",
+      "path": [
+        {
+          "lat": 51.503299,
+          "lon": -0.11478
+        },
+        {
+          "lat": 51.498808,
+          "lon": -0.112315
+        }
+      ]
+    },
+    {
+      "line": "bakerloo",
+      "a": "940GZZLULBN",
+      "b": "940GZZLUEAC",
+      "path": [
+        {
+          "lat": 51.498808,
+          "lon": -0.112315
+        },
+        {
+          "lat": 51.494536,
+          "lon": -0.100606
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUEPG",
+      "b": "940GZZLUTHB",
+      "path": [
+        {
+          "lat": 51.69368,
+          "lon": 0.113767
+        },
+        {
+          "lat": 51.671759,
+          "lon": 0.103085
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUTHB",
+      "b": "940GZZLUDBN",
+      "path": [
+        {
+          "lat": 51.671759,
+          "lon": 0.103085
+        },
+        {
+          "lat": 51.645386,
+          "lon": 0.083782
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUDBN",
+      "b": "940GZZLULGN",
+      "path": [
+        {
+          "lat": 51.645386,
+          "lon": 0.083782
+        },
+        {
+          "lat": 51.641443,
+          "lon": 0.055476
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLULGN",
+      "b": "940GZZLUBKH",
+      "path": [
+        {
+          "lat": 51.641443,
+          "lon": 0.055476
+        },
+        {
+          "lat": 51.626605,
+          "lon": 0.046757
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUBKH",
+      "b": "940GZZLUWOF",
+      "path": [
+        {
+          "lat": 51.626605,
+          "lon": 0.046757
+        },
+        {
+          "lat": 51.606899,
+          "lon": 0.03397
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUWOF",
+      "b": "940GZZLUSWF",
+      "path": [
+        {
+          "lat": 51.606899,
+          "lon": 0.03397
+        },
+        {
+          "lat": 51.591907,
+          "lon": 0.027338
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUSWF",
+      "b": "940GZZLUSNB",
+      "path": [
+        {
+          "lat": 51.591907,
+          "lon": 0.027338
+        },
+        {
+          "lat": 51.580678,
+          "lon": 0.02144
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUSNB",
+      "b": "940GZZLULYS",
+      "path": [
+        {
+          "lat": 51.580678,
+          "lon": 0.02144
+        },
+        {
+          "lat": 51.568324,
+          "lon": 0.008194
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLULYS",
+      "b": "940GZZLULYN",
+      "path": [
+        {
+          "lat": 51.568324,
+          "lon": 0.008194
+        },
+        {
+          "lat": 51.556589,
+          "lon": -0.005523
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLULYN",
+      "b": "940GZZLUSTD",
+      "path": [
+        {
+          "lat": 51.556589,
+          "lon": -0.005523
+        },
+        {
+          "lat": 51.541806,
+          "lon": -0.003458
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUSTD",
+      "b": "940GZZLUMED",
+      "path": [
+        {
+          "lat": 51.541806,
+          "lon": -0.003458
+        },
+        {
+          "lat": 51.525122,
+          "lon": -0.03364
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUMED",
+      "b": "940GZZLUBLG",
+      "path": [
+        {
+          "lat": 51.525122,
+          "lon": -0.03364
+        },
+        {
+          "lat": 51.527222,
+          "lon": -0.055506
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUBLG",
+      "b": "940GZZLULVT",
+      "path": [
+        {
+          "lat": 51.527222,
+          "lon": -0.055506
+        },
+        {
+          "lat": 51.517372,
+          "lon": -0.083182
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLULVT",
+      "b": "940GZZLUBNK",
+      "path": [
+        {
+          "lat": 51.517372,
+          "lon": -0.083182
+        },
+        {
+          "lat": 51.51225,
+          "lon": -0.087792
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUBNK",
+      "b": "940GZZLUSPU",
+      "path": [
+        {
+          "lat": 51.51225,
+          "lon": -0.087792
+        },
+        {
+          "lat": 51.514936,
+          "lon": -0.097567
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUSPU",
+      "b": "940GZZLUCHL",
+      "path": [
+        {
+          "lat": 51.514936,
+          "lon": -0.097567
+        },
+        {
+          "lat": 51.518247,
+          "lon": -0.111583
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUCHL",
+      "b": "940GZZLUHBN",
+      "path": [
+        {
+          "lat": 51.518247,
+          "lon": -0.111583
+        },
+        {
+          "lat": 51.51758,
+          "lon": -0.120475
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUHBN",
+      "b": "940GZZLUTCR",
+      "path": [
+        {
+          "lat": 51.51758,
+          "lon": -0.120475
+        },
+        {
+          "lat": 51.516426,
+          "lon": -0.13041
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUTCR",
+      "b": "940GZZLUOXC",
+      "path": [
+        {
+          "lat": 51.516426,
+          "lon": -0.13041
+        },
+        {
+          "lat": 51.515224,
+          "lon": -0.141903
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUOXC",
+      "b": "940GZZLUBND",
+      "path": [
+        {
+          "lat": 51.515224,
+          "lon": -0.141903
+        },
+        {
+          "lat": 51.514304,
+          "lon": -0.149723
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUBND",
+      "b": "940GZZLUMBA",
+      "path": [
+        {
+          "lat": 51.514304,
+          "lon": -0.149723
+        },
+        {
+          "lat": 51.513424,
+          "lon": -0.158953
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUMBA",
+      "b": "940GZZLULGT",
+      "path": [
+        {
+          "lat": 51.513424,
+          "lon": -0.158953
+        },
+        {
+          "lat": 51.511723,
+          "lon": -0.175494
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLULGT",
+      "b": "940GZZLUQWY",
+      "path": [
+        {
+          "lat": 51.511723,
+          "lon": -0.175494
+        },
+        {
+          "lat": 51.510312,
+          "lon": -0.187152
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUQWY",
+      "b": "940GZZLUNHG",
+      "path": [
+        {
+          "lat": 51.510312,
+          "lon": -0.187152
+        },
+        {
+          "lat": 51.509128,
+          "lon": -0.196104
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUNHG",
+      "b": "940GZZLUHPK",
+      "path": [
+        {
+          "lat": 51.509128,
+          "lon": -0.196104
+        },
+        {
+          "lat": 51.507143,
+          "lon": -0.205679
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUHPK",
+      "b": "940GZZLUSBC",
+      "path": [
+        {
+          "lat": 51.507143,
+          "lon": -0.205679
+        },
+        {
+          "lat": 51.504376,
+          "lon": -0.218813
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUSBC",
+      "b": "940GZZLUWCY",
+      "path": [
+        {
+          "lat": 51.504376,
+          "lon": -0.218813
+        },
+        {
+          "lat": 51.511959,
+          "lon": -0.224297
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUWCY",
+      "b": "940GZZLUEAN",
+      "path": [
+        {
+          "lat": 51.511959,
+          "lon": -0.224297
+        },
+        {
+          "lat": 51.516612,
+          "lon": -0.247248
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUEAN",
+      "b": "940GZZLUNAN",
+      "path": [
+        {
+          "lat": 51.516612,
+          "lon": -0.247248
+        },
+        {
+          "lat": 51.523524,
+          "lon": -0.259755
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUNAN",
+      "b": "940GZZLUHGR",
+      "path": [
+        {
+          "lat": 51.523524,
+          "lon": -0.259755
+        },
+        {
+          "lat": 51.530177,
+          "lon": -0.292704
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUHGR",
+      "b": "940GZZLUPVL",
+      "path": [
+        {
+          "lat": 51.530177,
+          "lon": -0.292704
+        },
+        {
+          "lat": 51.536717,
+          "lon": -0.323446
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUPVL",
+      "b": "940GZZLUGFD",
+      "path": [
+        {
+          "lat": 51.536717,
+          "lon": -0.323446
+        },
+        {
+          "lat": 51.542424,
+          "lon": -0.34605
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUGFD",
+      "b": "940GZZLUNHT",
+      "path": [
+        {
+          "lat": 51.542424,
+          "lon": -0.34605
+        },
+        {
+          "lat": 51.548236,
+          "lon": -0.368699
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUNHT",
+      "b": "940GZZLUSRP",
+      "path": [
+        {
+          "lat": 51.548236,
+          "lon": -0.368699
+        },
+        {
+          "lat": 51.556853,
+          "lon": -0.398915
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUSRP",
+      "b": "940GZZLURSG",
+      "path": [
+        {
+          "lat": 51.556853,
+          "lon": -0.398915
+        },
+        {
+          "lat": 51.560736,
+          "lon": -0.41071
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLURSG",
+      "b": "940GZZLUWRP",
+      "path": [
+        {
+          "lat": 51.560736,
+          "lon": -0.41071
+        },
+        {
+          "lat": 51.569688,
+          "lon": -0.437886
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUHLT",
+      "b": "940GZZLUFLP",
+      "path": [
+        {
+          "lat": 51.603659,
+          "lon": 0.093482
+        },
+        {
+          "lat": 51.595618,
+          "lon": 0.091004
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUFLP",
+      "b": "940GZZLUBKE",
+      "path": [
+        {
+          "lat": 51.595618,
+          "lon": 0.091004
+        },
+        {
+          "lat": 51.585689,
+          "lon": 0.088585
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUBKE",
+      "b": "940GZZLUNBP",
+      "path": [
+        {
+          "lat": 51.585689,
+          "lon": 0.088585
+        },
+        {
+          "lat": 51.575726,
+          "lon": 0.090004
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUNBP",
+      "b": "940GZZLUGTH",
+      "path": [
+        {
+          "lat": 51.575726,
+          "lon": 0.090004
+        },
+        {
+          "lat": 51.576544,
+          "lon": 0.066185
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUGTH",
+      "b": "940GZZLURBG",
+      "path": [
+        {
+          "lat": 51.576544,
+          "lon": 0.066185
+        },
+        {
+          "lat": 51.576243,
+          "lon": 0.04536
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLURBG",
+      "b": "940GZZLUWSD",
+      "path": [
+        {
+          "lat": 51.576243,
+          "lon": 0.04536
+        },
+        {
+          "lat": 51.575501,
+          "lon": 0.028527
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUWSD",
+      "b": "940GZZLULYS",
+      "path": [
+        {
+          "lat": 51.575501,
+          "lon": 0.028527
+        },
+        {
+          "lat": 51.568324,
+          "lon": 0.008194
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUHLT",
+      "b": "940GZZLUGGH",
+      "path": [
+        {
+          "lat": 51.603659,
+          "lon": 0.093482
+        },
+        {
+          "lat": 51.613378,
+          "lon": 0.092066
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUGGH",
+      "b": "940GZZLUCWL",
+      "path": [
+        {
+          "lat": 51.613378,
+          "lon": 0.092066
+        },
+        {
+          "lat": 51.617916,
+          "lon": 0.075041
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUCWL",
+      "b": "940GZZLURVY",
+      "path": [
+        {
+          "lat": 51.617916,
+          "lon": 0.075041
+        },
+        {
+          "lat": 51.617199,
+          "lon": 0.043647
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLURVY",
+      "b": "940GZZLUWOF",
+      "path": [
+        {
+          "lat": 51.617199,
+          "lon": 0.043647
+        },
+        {
+          "lat": 51.606899,
+          "lon": 0.03397
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUNAN",
+      "b": "940GZZLUWTA",
+      "path": [
+        {
+          "lat": 51.523524,
+          "lon": -0.259755
+        },
+        {
+          "lat": 51.518001,
+          "lon": -0.28098
+        }
+      ]
+    },
+    {
+      "line": "central",
+      "a": "940GZZLUWTA",
+      "b": "940GZZLUEBY",
+      "path": [
+        {
+          "lat": 51.518001,
+          "lon": -0.28098
+        },
+        {
+          "lat": 51.515017,
+          "lon": -0.301457
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUERC",
+      "b": "940GZZLUPAC",
+      "path": [
+        {
+          "lat": 51.519858,
+          "lon": -0.167832
+        },
+        {
+          "lat": 51.516581,
+          "lon": -0.175689
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUPAC",
+      "b": "940GZZLUBWT",
+      "path": [
+        {
+          "lat": 51.516581,
+          "lon": -0.175689
+        },
+        {
+          "lat": 51.512284,
+          "lon": -0.187938
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUBWT",
+      "b": "940GZZLUNHG",
+      "path": [
+        {
+          "lat": 51.512284,
+          "lon": -0.187938
+        },
+        {
+          "lat": 51.509128,
+          "lon": -0.196104
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUNHG",
+      "b": "940GZZLUHSK",
+      "path": [
+        {
+          "lat": 51.509128,
+          "lon": -0.196104
+        },
+        {
+          "lat": 51.501055,
+          "lon": -0.192792
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUHSK",
+      "b": "940GZZLUGTR",
+      "path": [
+        {
+          "lat": 51.501055,
+          "lon": -0.192792
+        },
+        {
+          "lat": 51.494316,
+          "lon": -0.182658
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUGTR",
+      "b": "940GZZLUSKS",
+      "path": [
+        {
+          "lat": 51.494316,
+          "lon": -0.182658
+        },
+        {
+          "lat": 51.494094,
+          "lon": -0.174138
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUSKS",
+      "b": "940GZZLUSSQ",
+      "path": [
+        {
+          "lat": 51.494094,
+          "lon": -0.174138
+        },
+        {
+          "lat": 51.49227,
+          "lon": -0.156377
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUSSQ",
+      "b": "940GZZLUVIC",
+      "path": [
+        {
+          "lat": 51.49227,
+          "lon": -0.156377
+        },
+        {
+          "lat": 51.496359,
+          "lon": -0.143102
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUVIC",
+      "b": "940GZZLUSJP",
+      "path": [
+        {
+          "lat": 51.496359,
+          "lon": -0.143102
+        },
+        {
+          "lat": 51.499544,
+          "lon": -0.133608
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUSJP",
+      "b": "940GZZLUWSM",
+      "path": [
+        {
+          "lat": 51.499544,
+          "lon": -0.133608
+        },
+        {
+          "lat": 51.50132,
+          "lon": -0.124861
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUWSM",
+      "b": "940GZZLUEMB",
+      "path": [
+        {
+          "lat": 51.50132,
+          "lon": -0.124861
+        },
+        {
+          "lat": 51.507058,
+          "lon": -0.122666
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUEMB",
+      "b": "940GZZLUTMP",
+      "path": [
+        {
+          "lat": 51.507058,
+          "lon": -0.122666
+        },
+        {
+          "lat": 51.511006,
+          "lon": -0.11426
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUTMP",
+      "b": "940GZZLUBKF",
+      "path": [
+        {
+          "lat": 51.511006,
+          "lon": -0.11426
+        },
+        {
+          "lat": 51.511581,
+          "lon": -0.103659
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUBKF",
+      "b": "940GZZLUMSH",
+      "path": [
+        {
+          "lat": 51.511581,
+          "lon": -0.103659
+        },
+        {
+          "lat": 51.512117,
+          "lon": -0.094009
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUMSH",
+      "b": "940GZZLUCST",
+      "path": [
+        {
+          "lat": 51.512117,
+          "lon": -0.094009
+        },
+        {
+          "lat": 51.51151,
+          "lon": -0.090432
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUCST",
+      "b": "940GZZLUMMT",
+      "path": [
+        {
+          "lat": 51.51151,
+          "lon": -0.090432
+        },
+        {
+          "lat": 51.5107,
+          "lon": -0.085969
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUMMT",
+      "b": "940GZZLUTWH",
+      "path": [
+        {
+          "lat": 51.5107,
+          "lon": -0.085969
+        },
+        {
+          "lat": 51.509971,
+          "lon": -0.076546
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUTWH",
+      "b": "940GZZLUALD",
+      "path": [
+        {
+          "lat": 51.509971,
+          "lon": -0.076546
+        },
+        {
+          "lat": 51.514246,
+          "lon": -0.075689
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUALD",
+      "b": "940GZZLULVT",
+      "path": [
+        {
+          "lat": 51.514246,
+          "lon": -0.075689
+        },
+        {
+          "lat": 51.517372,
+          "lon": -0.083182
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLULVT",
+      "b": "940GZZLUMGT",
+      "path": [
+        {
+          "lat": 51.517372,
+          "lon": -0.083182
+        },
+        {
+          "lat": 51.518176,
+          "lon": -0.088322
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUMGT",
+      "b": "940GZZLUBBN",
+      "path": [
+        {
+          "lat": 51.518176,
+          "lon": -0.088322
+        },
+        {
+          "lat": 51.520275,
+          "lon": -0.097993
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUBBN",
+      "b": "940GZZLUFCN",
+      "path": [
+        {
+          "lat": 51.520275,
+          "lon": -0.097993
+        },
+        {
+          "lat": 51.520252,
+          "lon": -0.104913
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUFCN",
+      "b": "940GZZLUKSX",
+      "path": [
+        {
+          "lat": 51.520252,
+          "lon": -0.104913
+        },
+        {
+          "lat": 51.530663,
+          "lon": -0.123194
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUKSX",
+      "b": "940GZZLUESQ",
+      "path": [
+        {
+          "lat": 51.530663,
+          "lon": -0.123194
+        },
+        {
+          "lat": 51.525604,
+          "lon": -0.135829
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUESQ",
+      "b": "940GZZLUGPS",
+      "path": [
+        {
+          "lat": 51.525604,
+          "lon": -0.135829
+        },
+        {
+          "lat": 51.52384,
+          "lon": -0.144262
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUGPS",
+      "b": "940GZZLUBST",
+      "path": [
+        {
+          "lat": 51.52384,
+          "lon": -0.144262
+        },
+        {
+          "lat": 51.522883,
+          "lon": -0.15713
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUBST",
+      "b": "940GZZLUERC",
+      "path": [
+        {
+          "lat": 51.522883,
+          "lon": -0.15713
+        },
+        {
+          "lat": 51.519858,
+          "lon": -0.167832
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUERC",
+      "b": "940GZZLUPAH",
+      "path": [
+        {
+          "lat": 51.519858,
+          "lon": -0.167832
+        },
+        {
+          "lat": 51.518187,
+          "lon": -0.178306
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUPAH",
+      "b": "940GZZLURYO",
+      "path": [
+        {
+          "lat": 51.518187,
+          "lon": -0.178306
+        },
+        {
+          "lat": 51.519113,
+          "lon": -0.188748
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLURYO",
+      "b": "940GZZLUWSP",
+      "path": [
+        {
+          "lat": 51.519113,
+          "lon": -0.188748
+        },
+        {
+          "lat": 51.52111,
+          "lon": -0.201065
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUWSP",
+      "b": "940GZZLULAD",
+      "path": [
+        {
+          "lat": 51.52111,
+          "lon": -0.201065
+        },
+        {
+          "lat": 51.517449,
+          "lon": -0.210391
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLULAD",
+      "b": "940GZZLULRD",
+      "path": [
+        {
+          "lat": 51.517449,
+          "lon": -0.210391
+        },
+        {
+          "lat": 51.513389,
+          "lon": -0.217799
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLULRD",
+      "b": "940GZZLUWLA",
+      "path": [
+        {
+          "lat": 51.513389,
+          "lon": -0.217799
+        },
+        {
+          "lat": 51.509669,
+          "lon": -0.22453
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUWLA",
+      "b": "940GZZLUSBM",
+      "path": [
+        {
+          "lat": 51.509669,
+          "lon": -0.22453
+        },
+        {
+          "lat": 51.505579,
+          "lon": -0.226375
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUSBM",
+      "b": "940GZZLUGHK",
+      "path": [
+        {
+          "lat": 51.505579,
+          "lon": -0.226375
+        },
+        {
+          "lat": 51.502005,
+          "lon": -0.226715
+        }
+      ]
+    },
+    {
+      "line": "circle",
+      "a": "940GZZLUGHK",
+      "b": "940GZZLUHSC",
+      "path": [
+        {
+          "lat": 51.502005,
+          "lon": -0.226715
+        },
+        {
+          "lat": 51.49339,
+          "lon": -0.22503
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUUPM",
+      "b": "940GZZLUUPB",
+      "path": [
+        {
+          "lat": 51.559063,
+          "lon": 0.250882
+        },
+        {
+          "lat": 51.55856,
+          "lon": 0.235809
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUUPB",
+      "b": "940GZZLUHCH",
+      "path": [
+        {
+          "lat": 51.55856,
+          "lon": 0.235809
+        },
+        {
+          "lat": 51.554093,
+          "lon": 0.219116
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUHCH",
+      "b": "940GZZLUEPK",
+      "path": [
+        {
+          "lat": 51.554093,
+          "lon": 0.219116
+        },
+        {
+          "lat": 51.549775,
+          "lon": 0.19864
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUEPK",
+      "b": "940GZZLUDGE",
+      "path": [
+        {
+          "lat": 51.549775,
+          "lon": 0.19864
+        },
+        {
+          "lat": 51.544096,
+          "lon": 0.166017
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUDGE",
+      "b": "940GZZLUDGY",
+      "path": [
+        {
+          "lat": 51.544096,
+          "lon": 0.166017
+        },
+        {
+          "lat": 51.541639,
+          "lon": 0.147527
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUDGY",
+      "b": "940GZZLUBEC",
+      "path": [
+        {
+          "lat": 51.541639,
+          "lon": 0.147527
+        },
+        {
+          "lat": 51.540331,
+          "lon": 0.127016
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUBEC",
+      "b": "940GZZLUUPY",
+      "path": [
+        {
+          "lat": 51.540331,
+          "lon": 0.127016
+        },
+        {
+          "lat": 51.538372,
+          "lon": 0.10153
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUUPY",
+      "b": "940GZZLUBKG",
+      "path": [
+        {
+          "lat": 51.538372,
+          "lon": 0.10153
+        },
+        {
+          "lat": 51.539321,
+          "lon": 0.081053
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUBKG",
+      "b": "940GZZLUEHM",
+      "path": [
+        {
+          "lat": 51.539321,
+          "lon": 0.081053
+        },
+        {
+          "lat": 51.538948,
+          "lon": 0.051186
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUEHM",
+      "b": "940GZZLUUPK",
+      "path": [
+        {
+          "lat": 51.538948,
+          "lon": 0.051186
+        },
+        {
+          "lat": 51.53534,
+          "lon": 0.035263
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUUPK",
+      "b": "940GZZLUPLW",
+      "path": [
+        {
+          "lat": 51.53534,
+          "lon": 0.035263
+        },
+        {
+          "lat": 51.531341,
+          "lon": 0.017451
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUPLW",
+      "b": "940GZZLUWHM",
+      "path": [
+        {
+          "lat": 51.531341,
+          "lon": 0.017451
+        },
+        {
+          "lat": 51.528136,
+          "lon": 0.005055
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUWHM",
+      "b": "940GZZLUBBB",
+      "path": [
+        {
+          "lat": 51.528136,
+          "lon": 0.005055
+        },
+        {
+          "lat": 51.524839,
+          "lon": -0.011538
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUBBB",
+      "b": "940GZZLUBWR",
+      "path": [
+        {
+          "lat": 51.524839,
+          "lon": -0.011538
+        },
+        {
+          "lat": 51.52694,
+          "lon": -0.025128
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUBWR",
+      "b": "940GZZLUMED",
+      "path": [
+        {
+          "lat": 51.52694,
+          "lon": -0.025128
+        },
+        {
+          "lat": 51.525122,
+          "lon": -0.03364
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUMED",
+      "b": "940GZZLUSGN",
+      "path": [
+        {
+          "lat": 51.525122,
+          "lon": -0.03364
+        },
+        {
+          "lat": 51.521858,
+          "lon": -0.046596
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUSGN",
+      "b": "940GZZLUWPL",
+      "path": [
+        {
+          "lat": 51.521858,
+          "lon": -0.046596
+        },
+        {
+          "lat": 51.519518,
+          "lon": -0.059971
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUWPL",
+      "b": "940GZZLUADE",
+      "path": [
+        {
+          "lat": 51.519518,
+          "lon": -0.059971
+        },
+        {
+          "lat": 51.515037,
+          "lon": -0.072384
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUADE",
+      "b": "940GZZLUTWH",
+      "path": [
+        {
+          "lat": 51.515037,
+          "lon": -0.072384
+        },
+        {
+          "lat": 51.509971,
+          "lon": -0.076546
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUTWH",
+      "b": "940GZZLUMMT",
+      "path": [
+        {
+          "lat": 51.509971,
+          "lon": -0.076546
+        },
+        {
+          "lat": 51.5107,
+          "lon": -0.085969
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUMMT",
+      "b": "940GZZLUCST",
+      "path": [
+        {
+          "lat": 51.5107,
+          "lon": -0.085969
+        },
+        {
+          "lat": 51.51151,
+          "lon": -0.090432
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUCST",
+      "b": "940GZZLUMSH",
+      "path": [
+        {
+          "lat": 51.51151,
+          "lon": -0.090432
+        },
+        {
+          "lat": 51.512117,
+          "lon": -0.094009
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUMSH",
+      "b": "940GZZLUBKF",
+      "path": [
+        {
+          "lat": 51.512117,
+          "lon": -0.094009
+        },
+        {
+          "lat": 51.511581,
+          "lon": -0.103659
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUBKF",
+      "b": "940GZZLUTMP",
+      "path": [
+        {
+          "lat": 51.511581,
+          "lon": -0.103659
+        },
+        {
+          "lat": 51.511006,
+          "lon": -0.11426
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUTMP",
+      "b": "940GZZLUEMB",
+      "path": [
+        {
+          "lat": 51.511006,
+          "lon": -0.11426
+        },
+        {
+          "lat": 51.507058,
+          "lon": -0.122666
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUEMB",
+      "b": "940GZZLUWSM",
+      "path": [
+        {
+          "lat": 51.507058,
+          "lon": -0.122666
+        },
+        {
+          "lat": 51.50132,
+          "lon": -0.124861
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUWSM",
+      "b": "940GZZLUSJP",
+      "path": [
+        {
+          "lat": 51.50132,
+          "lon": -0.124861
+        },
+        {
+          "lat": 51.499544,
+          "lon": -0.133608
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUSJP",
+      "b": "940GZZLUVIC",
+      "path": [
+        {
+          "lat": 51.499544,
+          "lon": -0.133608
+        },
+        {
+          "lat": 51.496359,
+          "lon": -0.143102
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUVIC",
+      "b": "940GZZLUSSQ",
+      "path": [
+        {
+          "lat": 51.496359,
+          "lon": -0.143102
+        },
+        {
+          "lat": 51.49227,
+          "lon": -0.156377
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUSSQ",
+      "b": "940GZZLUSKS",
+      "path": [
+        {
+          "lat": 51.49227,
+          "lon": -0.156377
+        },
+        {
+          "lat": 51.494094,
+          "lon": -0.174138
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUSKS",
+      "b": "940GZZLUGTR",
+      "path": [
+        {
+          "lat": 51.494094,
+          "lon": -0.174138
+        },
+        {
+          "lat": 51.494316,
+          "lon": -0.182658
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUGTR",
+      "b": "940GZZLUECT",
+      "path": [
+        {
+          "lat": 51.494316,
+          "lon": -0.182658
+        },
+        {
+          "lat": 51.492063,
+          "lon": -0.193378
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUECT",
+      "b": "940GZZLUWKN",
+      "path": [
+        {
+          "lat": 51.492063,
+          "lon": -0.193378
+        },
+        {
+          "lat": 51.490459,
+          "lon": -0.206636
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUWKN",
+      "b": "940GZZLUBSC",
+      "path": [
+        {
+          "lat": 51.490459,
+          "lon": -0.206636
+        },
+        {
+          "lat": 51.490311,
+          "lon": -0.213427
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUBSC",
+      "b": "940GZZLUHSD",
+      "path": [
+        {
+          "lat": 51.490311,
+          "lon": -0.213427
+        },
+        {
+          "lat": 51.4923,
+          "lon": -0.22362
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUHSD",
+      "b": "940GZZLURVP",
+      "path": [
+        {
+          "lat": 51.4923,
+          "lon": -0.22362
+        },
+        {
+          "lat": 51.494122,
+          "lon": -0.235881
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLURVP",
+      "b": "940GZZLUSFB",
+      "path": [
+        {
+          "lat": 51.494122,
+          "lon": -0.235881
+        },
+        {
+          "lat": 51.494917,
+          "lon": -0.245704
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUSFB",
+      "b": "940GZZLUTNG",
+      "path": [
+        {
+          "lat": 51.494917,
+          "lon": -0.245704
+        },
+        {
+          "lat": 51.495148,
+          "lon": -0.254555
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUTNG",
+      "b": "940GZZLUCWP",
+      "path": [
+        {
+          "lat": 51.495148,
+          "lon": -0.254555
+        },
+        {
+          "lat": 51.494627,
+          "lon": -0.267972
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUCWP",
+      "b": "940GZZLUACT",
+      "path": [
+        {
+          "lat": 51.494627,
+          "lon": -0.267972
+        },
+        {
+          "lat": 51.503057,
+          "lon": -0.280462
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUACT",
+      "b": "940GZZLUECM",
+      "path": [
+        {
+          "lat": 51.503057,
+          "lon": -0.280462
+        },
+        {
+          "lat": 51.51014,
+          "lon": -0.288265
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUECM",
+      "b": "940GZZLUEBY",
+      "path": [
+        {
+          "lat": 51.51014,
+          "lon": -0.288265
+        },
+        {
+          "lat": 51.515017,
+          "lon": -0.301457
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUTNG",
+      "b": "940GZZLUGBY",
+      "path": [
+        {
+          "lat": 51.495148,
+          "lon": -0.254555
+        },
+        {
+          "lat": 51.491803,
+          "lon": -0.275267
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUGBY",
+      "b": "940GZZLUKWG",
+      "path": [
+        {
+          "lat": 51.491803,
+          "lon": -0.275267
+        },
+        {
+          "lat": 51.477058,
+          "lon": -0.285241
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUKWG",
+      "b": "940GZZLURMD",
+      "path": [
+        {
+          "lat": 51.477058,
+          "lon": -0.285241
+        },
+        {
+          "lat": 51.463237,
+          "lon": -0.301336
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUECT",
+      "b": "940GZZLUWBN",
+      "path": [
+        {
+          "lat": 51.492063,
+          "lon": -0.193378
+        },
+        {
+          "lat": 51.487268,
+          "lon": -0.195599
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUWBN",
+      "b": "940GZZLUFBY",
+      "path": [
+        {
+          "lat": 51.487268,
+          "lon": -0.195599
+        },
+        {
+          "lat": 51.480081,
+          "lon": -0.195422
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUFBY",
+      "b": "940GZZLUPSG",
+      "path": [
+        {
+          "lat": 51.480081,
+          "lon": -0.195422
+        },
+        {
+          "lat": 51.475277,
+          "lon": -0.20117
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUPSG",
+      "b": "940GZZLUPYB",
+      "path": [
+        {
+          "lat": 51.475277,
+          "lon": -0.20117
+        },
+        {
+          "lat": 51.468262,
+          "lon": -0.208731
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUPYB",
+      "b": "940GZZLUEPY",
+      "path": [
+        {
+          "lat": 51.468262,
+          "lon": -0.208731
+        },
+        {
+          "lat": 51.459205,
+          "lon": -0.211
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUEPY",
+      "b": "940GZZLUSFS",
+      "path": [
+        {
+          "lat": 51.459205,
+          "lon": -0.211
+        },
+        {
+          "lat": 51.445073,
+          "lon": -0.206602
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUSFS",
+      "b": "940GZZLUWIP",
+      "path": [
+        {
+          "lat": 51.445073,
+          "lon": -0.206602
+        },
+        {
+          "lat": 51.434573,
+          "lon": -0.199719
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUWIP",
+      "b": "940GZZLUWIM",
+      "path": [
+        {
+          "lat": 51.434573,
+          "lon": -0.199719
+        },
+        {
+          "lat": 51.421207,
+          "lon": -0.206573
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUERC",
+      "b": "940GZZLUPAC",
+      "path": [
+        {
+          "lat": 51.519858,
+          "lon": -0.167832
+        },
+        {
+          "lat": 51.516581,
+          "lon": -0.175689
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUPAC",
+      "b": "940GZZLUBWT",
+      "path": [
+        {
+          "lat": 51.516581,
+          "lon": -0.175689
+        },
+        {
+          "lat": 51.512284,
+          "lon": -0.187938
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUBWT",
+      "b": "940GZZLUNHG",
+      "path": [
+        {
+          "lat": 51.512284,
+          "lon": -0.187938
+        },
+        {
+          "lat": 51.509128,
+          "lon": -0.196104
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUNHG",
+      "b": "940GZZLUHSK",
+      "path": [
+        {
+          "lat": 51.509128,
+          "lon": -0.196104
+        },
+        {
+          "lat": 51.501055,
+          "lon": -0.192792
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUHSK",
+      "b": "940GZZLUECT",
+      "path": [
+        {
+          "lat": 51.501055,
+          "lon": -0.192792
+        },
+        {
+          "lat": 51.492063,
+          "lon": -0.193378
+        }
+      ]
+    },
+    {
+      "line": "district",
+      "a": "940GZZLUECT",
+      "b": "940GZZLUKOY",
+      "path": [
+        {
+          "lat": 51.492063,
+          "lon": -0.193378
+        },
+        {
+          "lat": 51.497624,
+          "lon": -0.210015
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUBKG",
+      "b": "940GZZLUEHM",
+      "path": [
+        {
+          "lat": 51.539321,
+          "lon": 0.081053
+        },
+        {
+          "lat": 51.538948,
+          "lon": 0.051186
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUEHM",
+      "b": "940GZZLUUPK",
+      "path": [
+        {
+          "lat": 51.538948,
+          "lon": 0.051186
+        },
+        {
+          "lat": 51.53534,
+          "lon": 0.035263
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUUPK",
+      "b": "940GZZLUPLW",
+      "path": [
+        {
+          "lat": 51.53534,
+          "lon": 0.035263
+        },
+        {
+          "lat": 51.531341,
+          "lon": 0.017451
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUPLW",
+      "b": "940GZZLUWHM",
+      "path": [
+        {
+          "lat": 51.531341,
+          "lon": 0.017451
+        },
+        {
+          "lat": 51.528136,
+          "lon": 0.005055
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUWHM",
+      "b": "940GZZLUBBB",
+      "path": [
+        {
+          "lat": 51.528136,
+          "lon": 0.005055
+        },
+        {
+          "lat": 51.524839,
+          "lon": -0.011538
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUBBB",
+      "b": "940GZZLUBWR",
+      "path": [
+        {
+          "lat": 51.524839,
+          "lon": -0.011538
+        },
+        {
+          "lat": 51.52694,
+          "lon": -0.025128
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUBWR",
+      "b": "940GZZLUMED",
+      "path": [
+        {
+          "lat": 51.52694,
+          "lon": -0.025128
+        },
+        {
+          "lat": 51.525122,
+          "lon": -0.03364
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUMED",
+      "b": "940GZZLUSGN",
+      "path": [
+        {
+          "lat": 51.525122,
+          "lon": -0.03364
+        },
+        {
+          "lat": 51.521858,
+          "lon": -0.046596
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUSGN",
+      "b": "940GZZLUWPL",
+      "path": [
+        {
+          "lat": 51.521858,
+          "lon": -0.046596
+        },
+        {
+          "lat": 51.519518,
+          "lon": -0.059971
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUWPL",
+      "b": "940GZZLUADE",
+      "path": [
+        {
+          "lat": 51.519518,
+          "lon": -0.059971
+        },
+        {
+          "lat": 51.515037,
+          "lon": -0.072384
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUADE",
+      "b": "940GZZLULVT",
+      "path": [
+        {
+          "lat": 51.515037,
+          "lon": -0.072384
+        },
+        {
+          "lat": 51.517372,
+          "lon": -0.083182
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLULVT",
+      "b": "940GZZLUMGT",
+      "path": [
+        {
+          "lat": 51.517372,
+          "lon": -0.083182
+        },
+        {
+          "lat": 51.518176,
+          "lon": -0.088322
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUMGT",
+      "b": "940GZZLUBBN",
+      "path": [
+        {
+          "lat": 51.518176,
+          "lon": -0.088322
+        },
+        {
+          "lat": 51.520275,
+          "lon": -0.097993
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUBBN",
+      "b": "940GZZLUFCN",
+      "path": [
+        {
+          "lat": 51.520275,
+          "lon": -0.097993
+        },
+        {
+          "lat": 51.520252,
+          "lon": -0.104913
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUFCN",
+      "b": "940GZZLUKSX",
+      "path": [
+        {
+          "lat": 51.520252,
+          "lon": -0.104913
+        },
+        {
+          "lat": 51.530663,
+          "lon": -0.123194
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUKSX",
+      "b": "940GZZLUESQ",
+      "path": [
+        {
+          "lat": 51.530663,
+          "lon": -0.123194
+        },
+        {
+          "lat": 51.525604,
+          "lon": -0.135829
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUESQ",
+      "b": "940GZZLUGPS",
+      "path": [
+        {
+          "lat": 51.525604,
+          "lon": -0.135829
+        },
+        {
+          "lat": 51.52384,
+          "lon": -0.144262
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUGPS",
+      "b": "940GZZLUBST",
+      "path": [
+        {
+          "lat": 51.52384,
+          "lon": -0.144262
+        },
+        {
+          "lat": 51.522883,
+          "lon": -0.15713
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUBST",
+      "b": "940GZZLUERC",
+      "path": [
+        {
+          "lat": 51.522883,
+          "lon": -0.15713
+        },
+        {
+          "lat": 51.519858,
+          "lon": -0.167832
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUERC",
+      "b": "940GZZLUPAH",
+      "path": [
+        {
+          "lat": 51.519858,
+          "lon": -0.167832
+        },
+        {
+          "lat": 51.518187,
+          "lon": -0.178306
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUPAH",
+      "b": "940GZZLURYO",
+      "path": [
+        {
+          "lat": 51.518187,
+          "lon": -0.178306
+        },
+        {
+          "lat": 51.519113,
+          "lon": -0.188748
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLURYO",
+      "b": "940GZZLUWSP",
+      "path": [
+        {
+          "lat": 51.519113,
+          "lon": -0.188748
+        },
+        {
+          "lat": 51.52111,
+          "lon": -0.201065
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUWSP",
+      "b": "940GZZLULAD",
+      "path": [
+        {
+          "lat": 51.52111,
+          "lon": -0.201065
+        },
+        {
+          "lat": 51.517449,
+          "lon": -0.210391
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLULAD",
+      "b": "940GZZLULRD",
+      "path": [
+        {
+          "lat": 51.517449,
+          "lon": -0.210391
+        },
+        {
+          "lat": 51.513389,
+          "lon": -0.217799
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLULRD",
+      "b": "940GZZLUWLA",
+      "path": [
+        {
+          "lat": 51.513389,
+          "lon": -0.217799
+        },
+        {
+          "lat": 51.509669,
+          "lon": -0.22453
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUWLA",
+      "b": "940GZZLUSBM",
+      "path": [
+        {
+          "lat": 51.509669,
+          "lon": -0.22453
+        },
+        {
+          "lat": 51.505579,
+          "lon": -0.226375
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUSBM",
+      "b": "940GZZLUGHK",
+      "path": [
+        {
+          "lat": 51.505579,
+          "lon": -0.226375
+        },
+        {
+          "lat": 51.502005,
+          "lon": -0.226715
+        }
+      ]
+    },
+    {
+      "line": "hammersmith-city",
+      "a": "940GZZLUGHK",
+      "b": "940GZZLUHSC",
+      "path": [
+        {
+          "lat": 51.502005,
+          "lon": -0.226715
+        },
+        {
+          "lat": 51.49339,
+          "lon": -0.22503
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUSTD",
+      "b": "940GZZLUWHM",
+      "path": [
+        {
+          "lat": 51.541806,
+          "lon": -0.003458
+        },
+        {
+          "lat": 51.528136,
+          "lon": 0.005055
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUWHM",
+      "b": "940GZZLUCGT",
+      "path": [
+        {
+          "lat": 51.528136,
+          "lon": 0.005055
+        },
+        {
+          "lat": 51.513584,
+          "lon": 0.008322
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUCGT",
+      "b": "940GZZLUNGW",
+      "path": [
+        {
+          "lat": 51.513584,
+          "lon": 0.008322
+        },
+        {
+          "lat": 51.50047,
+          "lon": 0.004287
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUNGW",
+      "b": "940GZZLUCYF",
+      "path": [
+        {
+          "lat": 51.50047,
+          "lon": 0.004287
+        },
+        {
+          "lat": 51.503488,
+          "lon": -0.018246
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUCYF",
+      "b": "940GZZLUCWR",
+      "path": [
+        {
+          "lat": 51.503488,
+          "lon": -0.018246
+        },
+        {
+          "lat": 51.497931,
+          "lon": -0.049405
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUCWR",
+      "b": "940GZZLUBMY",
+      "path": [
+        {
+          "lat": 51.497931,
+          "lon": -0.049405
+        },
+        {
+          "lat": 51.49775,
+          "lon": -0.063993
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUBMY",
+      "b": "940GZZLULNB",
+      "path": [
+        {
+          "lat": 51.49775,
+          "lon": -0.063993
+        },
+        {
+          "lat": 51.505721,
+          "lon": -0.088873
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLULNB",
+      "b": "940GZZLUSWK",
+      "path": [
+        {
+          "lat": 51.505721,
+          "lon": -0.088873
+        },
+        {
+          "lat": 51.50427,
+          "lon": -0.105331
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUSWK",
+      "b": "940GZZLUWLO",
+      "path": [
+        {
+          "lat": 51.50427,
+          "lon": -0.105331
+        },
+        {
+          "lat": 51.503299,
+          "lon": -0.11478
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUWLO",
+      "b": "940GZZLUWSM",
+      "path": [
+        {
+          "lat": 51.503299,
+          "lon": -0.11478
+        },
+        {
+          "lat": 51.50132,
+          "lon": -0.124861
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUWSM",
+      "b": "940GZZLUGPK",
+      "path": [
+        {
+          "lat": 51.50132,
+          "lon": -0.124861
+        },
+        {
+          "lat": 51.506947,
+          "lon": -0.142787
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUGPK",
+      "b": "940GZZLUBND",
+      "path": [
+        {
+          "lat": 51.506947,
+          "lon": -0.142787
+        },
+        {
+          "lat": 51.514304,
+          "lon": -0.149723
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUBND",
+      "b": "940GZZLUBST",
+      "path": [
+        {
+          "lat": 51.514304,
+          "lon": -0.149723
+        },
+        {
+          "lat": 51.522883,
+          "lon": -0.15713
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUBST",
+      "b": "940GZZLUSJW",
+      "path": [
+        {
+          "lat": 51.522883,
+          "lon": -0.15713
+        },
+        {
+          "lat": 51.534521,
+          "lon": -0.173948
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUSJW",
+      "b": "940GZZLUSWC",
+      "path": [
+        {
+          "lat": 51.534521,
+          "lon": -0.173948
+        },
+        {
+          "lat": 51.543681,
+          "lon": -0.174894
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUSWC",
+      "b": "940GZZLUFYR",
+      "path": [
+        {
+          "lat": 51.543681,
+          "lon": -0.174894
+        },
+        {
+          "lat": 51.546825,
+          "lon": -0.179845
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUFYR",
+      "b": "940GZZLUWHP",
+      "path": [
+        {
+          "lat": 51.546825,
+          "lon": -0.179845
+        },
+        {
+          "lat": 51.546638,
+          "lon": -0.191059
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUWHP",
+      "b": "940GZZLUKBN",
+      "path": [
+        {
+          "lat": 51.546638,
+          "lon": -0.191059
+        },
+        {
+          "lat": 51.547183,
+          "lon": -0.204248
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUKBN",
+      "b": "940GZZLUWIG",
+      "path": [
+        {
+          "lat": 51.547183,
+          "lon": -0.204248
+        },
+        {
+          "lat": 51.549146,
+          "lon": -0.221537
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUWIG",
+      "b": "940GZZLUDOH",
+      "path": [
+        {
+          "lat": 51.549146,
+          "lon": -0.221537
+        },
+        {
+          "lat": 51.551955,
+          "lon": -0.239068
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUDOH",
+      "b": "940GZZLUNDN",
+      "path": [
+        {
+          "lat": 51.551955,
+          "lon": -0.239068
+        },
+        {
+          "lat": 51.553986,
+          "lon": -0.249837
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUNDN",
+      "b": "940GZZLUWYP",
+      "path": [
+        {
+          "lat": 51.553986,
+          "lon": -0.249837
+        },
+        {
+          "lat": 51.563198,
+          "lon": -0.279262
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUWYP",
+      "b": "940GZZLUKBY",
+      "path": [
+        {
+          "lat": 51.563198,
+          "lon": -0.279262
+        },
+        {
+          "lat": 51.584845,
+          "lon": -0.27879
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUKBY",
+      "b": "940GZZLUQBY",
+      "path": [
+        {
+          "lat": 51.584845,
+          "lon": -0.27879
+        },
+        {
+          "lat": 51.594188,
+          "lon": -0.286219
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUQBY",
+      "b": "940GZZLUCPK",
+      "path": [
+        {
+          "lat": 51.594188,
+          "lon": -0.286219
+        },
+        {
+          "lat": 51.607701,
+          "lon": -0.294693
+        }
+      ]
+    },
+    {
+      "line": "jubilee",
+      "a": "940GZZLUCPK",
+      "b": "940GZZLUSTM",
+      "path": [
+        {
+          "lat": 51.607701,
+          "lon": -0.294693
+        },
+        {
+          "lat": 51.619839,
+          "lon": -0.303266
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUALD",
+      "b": "940GZZLULVT",
+      "path": [
+        {
+          "lat": 51.514246,
+          "lon": -0.075689
+        },
+        {
+          "lat": 51.517372,
+          "lon": -0.083182
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLULVT",
+      "b": "940GZZLUMGT",
+      "path": [
+        {
+          "lat": 51.517372,
+          "lon": -0.083182
+        },
+        {
+          "lat": 51.518176,
+          "lon": -0.088322
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUMGT",
+      "b": "940GZZLUBBN",
+      "path": [
+        {
+          "lat": 51.518176,
+          "lon": -0.088322
+        },
+        {
+          "lat": 51.520275,
+          "lon": -0.097993
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUBBN",
+      "b": "940GZZLUFCN",
+      "path": [
+        {
+          "lat": 51.520275,
+          "lon": -0.097993
+        },
+        {
+          "lat": 51.520252,
+          "lon": -0.104913
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUFCN",
+      "b": "940GZZLUKSX",
+      "path": [
+        {
+          "lat": 51.520252,
+          "lon": -0.104913
+        },
+        {
+          "lat": 51.530663,
+          "lon": -0.123194
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUKSX",
+      "b": "940GZZLUESQ",
+      "path": [
+        {
+          "lat": 51.530663,
+          "lon": -0.123194
+        },
+        {
+          "lat": 51.525604,
+          "lon": -0.135829
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUESQ",
+      "b": "940GZZLUGPS",
+      "path": [
+        {
+          "lat": 51.525604,
+          "lon": -0.135829
+        },
+        {
+          "lat": 51.52384,
+          "lon": -0.144262
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUGPS",
+      "b": "940GZZLUBST",
+      "path": [
+        {
+          "lat": 51.52384,
+          "lon": -0.144262
+        },
+        {
+          "lat": 51.522883,
+          "lon": -0.15713
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUBST",
+      "b": "940GZZLUFYR",
+      "path": [
+        {
+          "lat": 51.522883,
+          "lon": -0.15713
+        },
+        {
+          "lat": 51.546825,
+          "lon": -0.179845
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUFYR",
+      "b": "940GZZLUWYP",
+      "path": [
+        {
+          "lat": 51.546825,
+          "lon": -0.179845
+        },
+        {
+          "lat": 51.563198,
+          "lon": -0.279262
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUWYP",
+      "b": "940GZZLUPRD",
+      "path": [
+        {
+          "lat": 51.563198,
+          "lon": -0.279262
+        },
+        {
+          "lat": 51.571972,
+          "lon": -0.295107
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUPRD",
+      "b": "940GZZLUNKP",
+      "path": [
+        {
+          "lat": 51.571972,
+          "lon": -0.295107
+        },
+        {
+          "lat": 51.578481,
+          "lon": -0.318056
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUNKP",
+      "b": "940GZZLUHOH",
+      "path": [
+        {
+          "lat": 51.578481,
+          "lon": -0.318056
+        },
+        {
+          "lat": 51.579195,
+          "lon": -0.337225
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUHOH",
+      "b": "940GZZLUNHA",
+      "path": [
+        {
+          "lat": 51.579195,
+          "lon": -0.337225
+        },
+        {
+          "lat": 51.584872,
+          "lon": -0.362408
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUNHA",
+      "b": "940GZZLUPNR",
+      "path": [
+        {
+          "lat": 51.584872,
+          "lon": -0.362408
+        },
+        {
+          "lat": 51.592901,
+          "lon": -0.381161
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUPNR",
+      "b": "940GZZLUNWH",
+      "path": [
+        {
+          "lat": 51.592901,
+          "lon": -0.381161
+        },
+        {
+          "lat": 51.600572,
+          "lon": -0.409464
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUNWH",
+      "b": "940GZZLUNOW",
+      "path": [
+        {
+          "lat": 51.600572,
+          "lon": -0.409464
+        },
+        {
+          "lat": 51.611053,
+          "lon": -0.423829
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUNOW",
+      "b": "940GZZLUMPK",
+      "path": [
+        {
+          "lat": 51.611053,
+          "lon": -0.423829
+        },
+        {
+          "lat": 51.629845,
+          "lon": -0.432454
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUMPK",
+      "b": "940GZZLURKW",
+      "path": [
+        {
+          "lat": 51.629845,
+          "lon": -0.432454
+        },
+        {
+          "lat": 51.640207,
+          "lon": -0.473703
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLURKW",
+      "b": "940GZZLUCYD",
+      "path": [
+        {
+          "lat": 51.640207,
+          "lon": -0.473703
+        },
+        {
+          "lat": 51.654358,
+          "lon": -0.518461
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUCYD",
+      "b": "940GZZLUCAL",
+      "path": [
+        {
+          "lat": 51.654358,
+          "lon": -0.518461
+        },
+        {
+          "lat": 51.667985,
+          "lon": -0.560689
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUCAL",
+      "b": "940GZZLUCSM",
+      "path": [
+        {
+          "lat": 51.667985,
+          "lon": -0.560689
+        },
+        {
+          "lat": 51.705208,
+          "lon": -0.611247
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUCAL",
+      "b": "940GZZLUAMS",
+      "path": [
+        {
+          "lat": 51.667985,
+          "lon": -0.560689
+        },
+        {
+          "lat": 51.674126,
+          "lon": -0.607714
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUHOH",
+      "b": "940GZZLUWHW",
+      "path": [
+        {
+          "lat": 51.579195,
+          "lon": -0.337225
+        },
+        {
+          "lat": 51.57971,
+          "lon": -0.3534
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUWHW",
+      "b": "940GZZLURYL",
+      "path": [
+        {
+          "lat": 51.57971,
+          "lon": -0.3534
+        },
+        {
+          "lat": 51.575147,
+          "lon": -0.371127
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLURYL",
+      "b": "940GZZLUEAE",
+      "path": [
+        {
+          "lat": 51.575147,
+          "lon": -0.371127
+        },
+        {
+          "lat": 51.576506,
+          "lon": -0.397373
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUEAE",
+      "b": "940GZZLURSM",
+      "path": [
+        {
+          "lat": 51.576506,
+          "lon": -0.397373
+        },
+        {
+          "lat": 51.573202,
+          "lon": -0.412973
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLURSM",
+      "b": "940GZZLURSP",
+      "path": [
+        {
+          "lat": 51.573202,
+          "lon": -0.412973
+        },
+        {
+          "lat": 51.571354,
+          "lon": -0.421898
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLURSP",
+      "b": "940GZZLUICK",
+      "path": [
+        {
+          "lat": 51.571354,
+          "lon": -0.421898
+        },
+        {
+          "lat": 51.561992,
+          "lon": -0.442001
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUICK",
+      "b": "940GZZLUHGD",
+      "path": [
+        {
+          "lat": 51.561992,
+          "lon": -0.442001
+        },
+        {
+          "lat": 51.553715,
+          "lon": -0.449828
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUHGD",
+      "b": "940GZZLUUXB",
+      "path": [
+        {
+          "lat": 51.553715,
+          "lon": -0.449828
+        },
+        {
+          "lat": 51.546565,
+          "lon": -0.477949
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUMPK",
+      "b": "940GZZLUCXY",
+      "path": [
+        {
+          "lat": 51.629845,
+          "lon": -0.432454
+        },
+        {
+          "lat": 51.647044,
+          "lon": -0.441718
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUCXY",
+      "b": "940GZZLUWAF",
+      "path": [
+        {
+          "lat": 51.647044,
+          "lon": -0.441718
+        },
+        {
+          "lat": 51.657446,
+          "lon": -0.417377
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUWYP",
+      "b": "940GZZLUWIG",
+      "path": [
+        {
+          "lat": 51.563198,
+          "lon": -0.279262
+        },
+        {
+          "lat": 51.549146,
+          "lon": -0.221537
+        }
+      ]
+    },
+    {
+      "line": "metropolitan",
+      "a": "940GZZLUWIG",
+      "b": "940GZZLUFYR",
+      "path": [
+        {
+          "lat": 51.549146,
+          "lon": -0.221537
+        },
+        {
+          "lat": 51.546825,
+          "lon": -0.179845
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUHBT",
+      "b": "940GZZLUTAW",
+      "path": [
+        {
+          "lat": 51.650541,
+          "lon": -0.194298
+        },
+        {
+          "lat": 51.630597,
+          "lon": -0.17921
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUTAW",
+      "b": "940GZZLUWOP",
+      "path": [
+        {
+          "lat": 51.630597,
+          "lon": -0.17921
+        },
+        {
+          "lat": 51.618014,
+          "lon": -0.18542
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUWOP",
+      "b": "940GZZLUWFN",
+      "path": [
+        {
+          "lat": 51.618014,
+          "lon": -0.18542
+        },
+        {
+          "lat": 51.609426,
+          "lon": -0.188362
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUWFN",
+      "b": "940GZZLUFYC",
+      "path": [
+        {
+          "lat": 51.609426,
+          "lon": -0.188362
+        },
+        {
+          "lat": 51.600921,
+          "lon": -0.192527
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUFYC",
+      "b": "940GZZLUEFY",
+      "path": [
+        {
+          "lat": 51.600921,
+          "lon": -0.192527
+        },
+        {
+          "lat": 51.587131,
+          "lon": -0.165012
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUEFY",
+      "b": "940GZZLUHGT",
+      "path": [
+        {
+          "lat": 51.587131,
+          "lon": -0.165012
+        },
+        {
+          "lat": 51.577532,
+          "lon": -0.145857
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUHGT",
+      "b": "940GZZLUACY",
+      "path": [
+        {
+          "lat": 51.577532,
+          "lon": -0.145857
+        },
+        {
+          "lat": 51.565478,
+          "lon": -0.134819
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUACY",
+      "b": "940GZZLUTFP",
+      "path": [
+        {
+          "lat": 51.565478,
+          "lon": -0.134819
+        },
+        {
+          "lat": 51.556822,
+          "lon": -0.138433
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUTFP",
+      "b": "940GZZLUKSH",
+      "path": [
+        {
+          "lat": 51.556822,
+          "lon": -0.138433
+        },
+        {
+          "lat": 51.550312,
+          "lon": -0.140733
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUKSH",
+      "b": "940GZZLUCTN",
+      "path": [
+        {
+          "lat": 51.550312,
+          "lon": -0.140733
+        },
+        {
+          "lat": 51.539292,
+          "lon": -0.14274
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUCTN",
+      "b": "940GZZLUMTC",
+      "path": [
+        {
+          "lat": 51.539292,
+          "lon": -0.14274
+        },
+        {
+          "lat": 51.534679,
+          "lon": -0.138789
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUMTC",
+      "b": "940GZZLUEUS",
+      "path": [
+        {
+          "lat": 51.534679,
+          "lon": -0.138789
+        },
+        {
+          "lat": 51.528089,
+          "lon": -0.132066
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUEUS",
+      "b": "940GZZLUWRR",
+      "path": [
+        {
+          "lat": 51.528089,
+          "lon": -0.132066
+        },
+        {
+          "lat": 51.524951,
+          "lon": -0.138321
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUWRR",
+      "b": "940GZZLUGDG",
+      "path": [
+        {
+          "lat": 51.524951,
+          "lon": -0.138321
+        },
+        {
+          "lat": 51.520599,
+          "lon": -0.134361
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUGDG",
+      "b": "940GZZLUTCR",
+      "path": [
+        {
+          "lat": 51.520599,
+          "lon": -0.134361
+        },
+        {
+          "lat": 51.516426,
+          "lon": -0.13041
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUTCR",
+      "b": "940GZZLULSQ",
+      "path": [
+        {
+          "lat": 51.516426,
+          "lon": -0.13041
+        },
+        {
+          "lat": 51.511386,
+          "lon": -0.128426
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLULSQ",
+      "b": "940GZZLUCHX",
+      "path": [
+        {
+          "lat": 51.511386,
+          "lon": -0.128426
+        },
+        {
+          "lat": 51.50741,
+          "lon": -0.127277
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUCHX",
+      "b": "940GZZLUEMB",
+      "path": [
+        {
+          "lat": 51.50741,
+          "lon": -0.127277
+        },
+        {
+          "lat": 51.507058,
+          "lon": -0.122666
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUEMB",
+      "b": "940GZZLUWLO",
+      "path": [
+        {
+          "lat": 51.507058,
+          "lon": -0.122666
+        },
+        {
+          "lat": 51.503299,
+          "lon": -0.11478
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUWLO",
+      "b": "940GZZLUKNG",
+      "path": [
+        {
+          "lat": 51.503299,
+          "lon": -0.11478
+        },
+        {
+          "lat": 51.488337,
+          "lon": -0.105963
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUKNG",
+      "b": "940GZZLUOVL",
+      "path": [
+        {
+          "lat": 51.488337,
+          "lon": -0.105963
+        },
+        {
+          "lat": 51.48185,
+          "lon": -0.112439
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUOVL",
+      "b": "940GZZLUSKW",
+      "path": [
+        {
+          "lat": 51.48185,
+          "lon": -0.112439
+        },
+        {
+          "lat": 51.472184,
+          "lon": -0.122644
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUSKW",
+      "b": "940GZZLUCPN",
+      "path": [
+        {
+          "lat": 51.472184,
+          "lon": -0.122644
+        },
+        {
+          "lat": 51.465135,
+          "lon": -0.130016
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUCPN",
+      "b": "940GZZLUCPC",
+      "path": [
+        {
+          "lat": 51.465135,
+          "lon": -0.130016
+        },
+        {
+          "lat": 51.461742,
+          "lon": -0.138317
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUCPC",
+      "b": "940GZZLUCPS",
+      "path": [
+        {
+          "lat": 51.461742,
+          "lon": -0.138317
+        },
+        {
+          "lat": 51.452654,
+          "lon": -0.147582
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUCPS",
+      "b": "940GZZLUBLM",
+      "path": [
+        {
+          "lat": 51.452654,
+          "lon": -0.147582
+        },
+        {
+          "lat": 51.443288,
+          "lon": -0.152997
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUBLM",
+      "b": "940GZZLUTBC",
+      "path": [
+        {
+          "lat": 51.443288,
+          "lon": -0.152997
+        },
+        {
+          "lat": 51.435678,
+          "lon": -0.159736
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUTBC",
+      "b": "940GZZLUTBY",
+      "path": [
+        {
+          "lat": 51.435678,
+          "lon": -0.159736
+        },
+        {
+          "lat": 51.42763,
+          "lon": -0.168374
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUTBY",
+      "b": "940GZZLUCSD",
+      "path": [
+        {
+          "lat": 51.42763,
+          "lon": -0.168374
+        },
+        {
+          "lat": 51.41816,
+          "lon": -0.178086
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUCSD",
+      "b": "940GZZLUSWN",
+      "path": [
+        {
+          "lat": 51.41816,
+          "lon": -0.178086
+        },
+        {
+          "lat": 51.415309,
+          "lon": -0.192005
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUSWN",
+      "b": "940GZZLUMDN",
+      "path": [
+        {
+          "lat": 51.415309,
+          "lon": -0.192005
+        },
+        {
+          "lat": 51.402142,
+          "lon": -0.194839
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUCTN",
+      "b": "940GZZLUEUS",
+      "path": [
+        {
+          "lat": 51.539292,
+          "lon": -0.14274
+        },
+        {
+          "lat": 51.528089,
+          "lon": -0.132066
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUEUS",
+      "b": "940GZZLUKSX",
+      "path": [
+        {
+          "lat": 51.528089,
+          "lon": -0.132066
+        },
+        {
+          "lat": 51.530663,
+          "lon": -0.123194
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUKSX",
+      "b": "940GZZLUAGL",
+      "path": [
+        {
+          "lat": 51.530663,
+          "lon": -0.123194
+        },
+        {
+          "lat": 51.532624,
+          "lon": -0.105898
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUAGL",
+      "b": "940GZZLUODS",
+      "path": [
+        {
+          "lat": 51.532624,
+          "lon": -0.105898
+        },
+        {
+          "lat": 51.525864,
+          "lon": -0.08777
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUODS",
+      "b": "940GZZLUMGT",
+      "path": [
+        {
+          "lat": 51.525864,
+          "lon": -0.08777
+        },
+        {
+          "lat": 51.518176,
+          "lon": -0.088322
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUMGT",
+      "b": "940GZZLUBNK",
+      "path": [
+        {
+          "lat": 51.518176,
+          "lon": -0.088322
+        },
+        {
+          "lat": 51.51225,
+          "lon": -0.087792
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUBNK",
+      "b": "940GZZLULNB",
+      "path": [
+        {
+          "lat": 51.51225,
+          "lon": -0.087792
+        },
+        {
+          "lat": 51.505721,
+          "lon": -0.088873
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLULNB",
+      "b": "940GZZLUBOR",
+      "path": [
+        {
+          "lat": 51.505721,
+          "lon": -0.088873
+        },
+        {
+          "lat": 51.501199,
+          "lon": -0.09337
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUBOR",
+      "b": "940GZZLUEAC",
+      "path": [
+        {
+          "lat": 51.501199,
+          "lon": -0.09337
+        },
+        {
+          "lat": 51.494536,
+          "lon": -0.100606
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUEAC",
+      "b": "940GZZLUKNG",
+      "path": [
+        {
+          "lat": 51.494536,
+          "lon": -0.100606
+        },
+        {
+          "lat": 51.488337,
+          "lon": -0.105963
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUEGW",
+      "b": "940GZZLUBTK",
+      "path": [
+        {
+          "lat": 51.613653,
+          "lon": -0.274928
+        },
+        {
+          "lat": 51.602774,
+          "lon": -0.264048
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUBTK",
+      "b": "940GZZLUCND",
+      "path": [
+        {
+          "lat": 51.602774,
+          "lon": -0.264048
+        },
+        {
+          "lat": 51.595424,
+          "lon": -0.249919
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUCND",
+      "b": "940GZZLUHCL",
+      "path": [
+        {
+          "lat": 51.595424,
+          "lon": -0.249919
+        },
+        {
+          "lat": 51.583301,
+          "lon": -0.226424
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUHCL",
+      "b": "940GZZLUBTX",
+      "path": [
+        {
+          "lat": 51.583301,
+          "lon": -0.226424
+        },
+        {
+          "lat": 51.57665,
+          "lon": -0.213622
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUBTX",
+      "b": "940GZZLUGGN",
+      "path": [
+        {
+          "lat": 51.57665,
+          "lon": -0.213622
+        },
+        {
+          "lat": 51.572259,
+          "lon": -0.194039
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUGGN",
+      "b": "940GZZLUHTD",
+      "path": [
+        {
+          "lat": 51.572259,
+          "lon": -0.194039
+        },
+        {
+          "lat": 51.556239,
+          "lon": -0.177464
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUHTD",
+      "b": "940GZZLUBZP",
+      "path": [
+        {
+          "lat": 51.556239,
+          "lon": -0.177464
+        },
+        {
+          "lat": 51.550311,
+          "lon": -0.164648
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUBZP",
+      "b": "940GZZLUCFM",
+      "path": [
+        {
+          "lat": 51.550311,
+          "lon": -0.164648
+        },
+        {
+          "lat": 51.544118,
+          "lon": -0.153388
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUCFM",
+      "b": "940GZZLUCTN",
+      "path": [
+        {
+          "lat": 51.544118,
+          "lon": -0.153388
+        },
+        {
+          "lat": 51.539292,
+          "lon": -0.14274
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUMHL",
+      "b": "940GZZLUFYC",
+      "path": [
+        {
+          "lat": 51.608229,
+          "lon": -0.209986
+        },
+        {
+          "lat": 51.600921,
+          "lon": -0.192527
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZLUKNG",
+      "b": "940GZZNEUGST",
+      "path": [
+        {
+          "lat": 51.488337,
+          "lon": -0.105963
+        },
+        {
+          "lat": 51.479912,
+          "lon": -0.128476
+        }
+      ]
+    },
+    {
+      "line": "northern",
+      "a": "940GZZNEUGST",
+      "b": "940GZZBPSUST",
+      "path": [
+        {
+          "lat": 51.479912,
+          "lon": -0.128476
+        },
+        {
+          "lat": 51.479932,
+          "lon": -0.142142
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUCKS",
+      "b": "940GZZLUOAK",
+      "path": [
+        {
+          "lat": 51.65152,
+          "lon": -0.149171
+        },
+        {
+          "lat": 51.647726,
+          "lon": -0.132182
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUOAK",
+      "b": "940GZZLUSGT",
+      "path": [
+        {
+          "lat": 51.647726,
+          "lon": -0.132182
+        },
+        {
+          "lat": 51.632315,
+          "lon": -0.127816
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUSGT",
+      "b": "940GZZLUASG",
+      "path": [
+        {
+          "lat": 51.632315,
+          "lon": -0.127816
+        },
+        {
+          "lat": 51.616446,
+          "lon": -0.133062
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUASG",
+      "b": "940GZZLUBDS",
+      "path": [
+        {
+          "lat": 51.616446,
+          "lon": -0.133062
+        },
+        {
+          "lat": 51.607034,
+          "lon": -0.124235
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUBDS",
+      "b": "940GZZLUWOG",
+      "path": [
+        {
+          "lat": 51.607034,
+          "lon": -0.124235
+        },
+        {
+          "lat": 51.597479,
+          "lon": -0.109886
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUWOG",
+      "b": "940GZZLUTPN",
+      "path": [
+        {
+          "lat": 51.597479,
+          "lon": -0.109886
+        },
+        {
+          "lat": 51.590272,
+          "lon": -0.102953
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUTPN",
+      "b": "940GZZLUMRH",
+      "path": [
+        {
+          "lat": 51.590272,
+          "lon": -0.102953
+        },
+        {
+          "lat": 51.570738,
+          "lon": -0.096118
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUMRH",
+      "b": "940GZZLUFPK",
+      "path": [
+        {
+          "lat": 51.570738,
+          "lon": -0.096118
+        },
+        {
+          "lat": 51.564158,
+          "lon": -0.106825
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUFPK",
+      "b": "940GZZLUASL",
+      "path": [
+        {
+          "lat": 51.564158,
+          "lon": -0.106825
+        },
+        {
+          "lat": 51.558655,
+          "lon": -0.107457
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUASL",
+      "b": "940GZZLUHWY",
+      "path": [
+        {
+          "lat": 51.558655,
+          "lon": -0.107457
+        },
+        {
+          "lat": 51.552697,
+          "lon": -0.113244
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUHWY",
+      "b": "940GZZLUCAR",
+      "path": [
+        {
+          "lat": 51.552697,
+          "lon": -0.113244
+        },
+        {
+          "lat": 51.548519,
+          "lon": -0.118493
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUCAR",
+      "b": "940GZZLUKSX",
+      "path": [
+        {
+          "lat": 51.548519,
+          "lon": -0.118493
+        },
+        {
+          "lat": 51.530663,
+          "lon": -0.123194
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUKSX",
+      "b": "940GZZLURSQ",
+      "path": [
+        {
+          "lat": 51.530663,
+          "lon": -0.123194
+        },
+        {
+          "lat": 51.523073,
+          "lon": -0.124285
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLURSQ",
+      "b": "940GZZLUHBN",
+      "path": [
+        {
+          "lat": 51.523073,
+          "lon": -0.124285
+        },
+        {
+          "lat": 51.51758,
+          "lon": -0.120475
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUHBN",
+      "b": "940GZZLUCGN",
+      "path": [
+        {
+          "lat": 51.51758,
+          "lon": -0.120475
+        },
+        {
+          "lat": 51.513093,
+          "lon": -0.124436
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUCGN",
+      "b": "940GZZLULSQ",
+      "path": [
+        {
+          "lat": 51.513093,
+          "lon": -0.124436
+        },
+        {
+          "lat": 51.511386,
+          "lon": -0.128426
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLULSQ",
+      "b": "940GZZLUPCC",
+      "path": [
+        {
+          "lat": 51.511386,
+          "lon": -0.128426
+        },
+        {
+          "lat": 51.51005,
+          "lon": -0.133798
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUPCC",
+      "b": "940GZZLUGPK",
+      "path": [
+        {
+          "lat": 51.51005,
+          "lon": -0.133798
+        },
+        {
+          "lat": 51.506947,
+          "lon": -0.142787
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUGPK",
+      "b": "940GZZLUHPC",
+      "path": [
+        {
+          "lat": 51.506947,
+          "lon": -0.142787
+        },
+        {
+          "lat": 51.503035,
+          "lon": -0.152441
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUHPC",
+      "b": "940GZZLUKNB",
+      "path": [
+        {
+          "lat": 51.503035,
+          "lon": -0.152441
+        },
+        {
+          "lat": 51.501669,
+          "lon": -0.160508
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUKNB",
+      "b": "940GZZLUSKS",
+      "path": [
+        {
+          "lat": 51.501669,
+          "lon": -0.160508
+        },
+        {
+          "lat": 51.494094,
+          "lon": -0.174138
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUSKS",
+      "b": "940GZZLUGTR",
+      "path": [
+        {
+          "lat": 51.494094,
+          "lon": -0.174138
+        },
+        {
+          "lat": 51.494316,
+          "lon": -0.182658
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUGTR",
+      "b": "940GZZLUECT",
+      "path": [
+        {
+          "lat": 51.494316,
+          "lon": -0.182658
+        },
+        {
+          "lat": 51.492063,
+          "lon": -0.193378
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUECT",
+      "b": "940GZZLUBSC",
+      "path": [
+        {
+          "lat": 51.492063,
+          "lon": -0.193378
+        },
+        {
+          "lat": 51.490311,
+          "lon": -0.213427
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUBSC",
+      "b": "940GZZLUHSD",
+      "path": [
+        {
+          "lat": 51.490311,
+          "lon": -0.213427
+        },
+        {
+          "lat": 51.4923,
+          "lon": -0.22362
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUHSD",
+      "b": "940GZZLUTNG",
+      "path": [
+        {
+          "lat": 51.4923,
+          "lon": -0.22362
+        },
+        {
+          "lat": 51.495148,
+          "lon": -0.254555
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUTNG",
+      "b": "940GZZLUACT",
+      "path": [
+        {
+          "lat": 51.495148,
+          "lon": -0.254555
+        },
+        {
+          "lat": 51.503057,
+          "lon": -0.280462
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUACT",
+      "b": "940GZZLUECM",
+      "path": [
+        {
+          "lat": 51.503057,
+          "lon": -0.280462
+        },
+        {
+          "lat": 51.51014,
+          "lon": -0.288265
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUECM",
+      "b": "940GZZLUNEN",
+      "path": [
+        {
+          "lat": 51.51014,
+          "lon": -0.288265
+        },
+        {
+          "lat": 51.517505,
+          "lon": -0.288868
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUNEN",
+      "b": "940GZZLUPKR",
+      "path": [
+        {
+          "lat": 51.517505,
+          "lon": -0.288868
+        },
+        {
+          "lat": 51.527123,
+          "lon": -0.284341
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUPKR",
+      "b": "940GZZLUALP",
+      "path": [
+        {
+          "lat": 51.527123,
+          "lon": -0.284341
+        },
+        {
+          "lat": 51.540627,
+          "lon": -0.29961
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUALP",
+      "b": "940GZZLUSUT",
+      "path": [
+        {
+          "lat": 51.540627,
+          "lon": -0.29961
+        },
+        {
+          "lat": 51.550815,
+          "lon": -0.315745
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUSUT",
+      "b": "940GZZLUSUH",
+      "path": [
+        {
+          "lat": 51.550815,
+          "lon": -0.315745
+        },
+        {
+          "lat": 51.556946,
+          "lon": -0.336435
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUSUH",
+      "b": "940GZZLUSHH",
+      "path": [
+        {
+          "lat": 51.556946,
+          "lon": -0.336435
+        },
+        {
+          "lat": 51.564888,
+          "lon": -0.352492
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUSHH",
+      "b": "940GZZLURYL",
+      "path": [
+        {
+          "lat": 51.564888,
+          "lon": -0.352492
+        },
+        {
+          "lat": 51.575147,
+          "lon": -0.371127
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLURYL",
+      "b": "940GZZLUEAE",
+      "path": [
+        {
+          "lat": 51.575147,
+          "lon": -0.371127
+        },
+        {
+          "lat": 51.576506,
+          "lon": -0.397373
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUEAE",
+      "b": "940GZZLURSM",
+      "path": [
+        {
+          "lat": 51.576506,
+          "lon": -0.397373
+        },
+        {
+          "lat": 51.573202,
+          "lon": -0.412973
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLURSM",
+      "b": "940GZZLURSP",
+      "path": [
+        {
+          "lat": 51.573202,
+          "lon": -0.412973
+        },
+        {
+          "lat": 51.571354,
+          "lon": -0.421898
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLURSP",
+      "b": "940GZZLUICK",
+      "path": [
+        {
+          "lat": 51.571354,
+          "lon": -0.421898
+        },
+        {
+          "lat": 51.561992,
+          "lon": -0.442001
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUICK",
+      "b": "940GZZLUHGD",
+      "path": [
+        {
+          "lat": 51.561992,
+          "lon": -0.442001
+        },
+        {
+          "lat": 51.553715,
+          "lon": -0.449828
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUHGD",
+      "b": "940GZZLUUXB",
+      "path": [
+        {
+          "lat": 51.553715,
+          "lon": -0.449828
+        },
+        {
+          "lat": 51.546565,
+          "lon": -0.477949
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUACT",
+      "b": "940GZZLUSEA",
+      "path": [
+        {
+          "lat": 51.503057,
+          "lon": -0.280462
+        },
+        {
+          "lat": 51.501003,
+          "lon": -0.307424
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUSEA",
+      "b": "940GZZLUNFD",
+      "path": [
+        {
+          "lat": 51.501003,
+          "lon": -0.307424
+        },
+        {
+          "lat": 51.499319,
+          "lon": -0.314719
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUNFD",
+      "b": "940GZZLUBOS",
+      "path": [
+        {
+          "lat": 51.499319,
+          "lon": -0.314719
+        },
+        {
+          "lat": 51.495635,
+          "lon": -0.324939
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUBOS",
+      "b": "940GZZLUOSY",
+      "path": [
+        {
+          "lat": 51.495635,
+          "lon": -0.324939
+        },
+        {
+          "lat": 51.481274,
+          "lon": -0.352224
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUOSY",
+      "b": "940GZZLUHWE",
+      "path": [
+        {
+          "lat": 51.481274,
+          "lon": -0.352224
+        },
+        {
+          "lat": 51.473213,
+          "lon": -0.356474
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUHWE",
+      "b": "940GZZLUHWC",
+      "path": [
+        {
+          "lat": 51.473213,
+          "lon": -0.356474
+        },
+        {
+          "lat": 51.471295,
+          "lon": -0.366578
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUHWC",
+      "b": "940GZZLUHWT",
+      "path": [
+        {
+          "lat": 51.471295,
+          "lon": -0.366578
+        },
+        {
+          "lat": 51.473469,
+          "lon": -0.386544
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUHWT",
+      "b": "940GZZLUHNX",
+      "path": [
+        {
+          "lat": 51.473469,
+          "lon": -0.386544
+        },
+        {
+          "lat": 51.466747,
+          "lon": -0.423191
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUHNX",
+      "b": "940GZZLUHRC",
+      "path": [
+        {
+          "lat": 51.466747,
+          "lon": -0.423191
+        },
+        {
+          "lat": 51.471235,
+          "lon": -0.452265
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUHRC",
+      "b": "940GZZLUHR5",
+      "path": [
+        {
+          "lat": 51.471235,
+          "lon": -0.452265
+        },
+        {
+          "lat": 51.470052,
+          "lon": -0.49056
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUHNX",
+      "b": "940GZZLUHR4",
+      "path": [
+        {
+          "lat": 51.466747,
+          "lon": -0.423191
+        },
+        {
+          "lat": 51.458524,
+          "lon": -0.445771
+        }
+      ]
+    },
+    {
+      "line": "piccadilly",
+      "a": "940GZZLUHR4",
+      "b": "940GZZLUHRC",
+      "path": [
+        {
+          "lat": 51.458524,
+          "lon": -0.445771
+        },
+        {
+          "lat": 51.471235,
+          "lon": -0.452265
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUWWL",
+      "b": "940GZZLUBLR",
+      "path": [
+        {
+          "lat": 51.582965,
+          "lon": -0.019885
+        },
+        {
+          "lat": 51.586919,
+          "lon": -0.04115
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUBLR",
+      "b": "940GZZLUTMH",
+      "path": [
+        {
+          "lat": 51.586919,
+          "lon": -0.04115
+        },
+        {
+          "lat": 51.588108,
+          "lon": -0.060241
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUTMH",
+      "b": "940GZZLUSVS",
+      "path": [
+        {
+          "lat": 51.588108,
+          "lon": -0.060241
+        },
+        {
+          "lat": 51.58333,
+          "lon": -0.072584
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUSVS",
+      "b": "940GZZLUFPK",
+      "path": [
+        {
+          "lat": 51.58333,
+          "lon": -0.072584
+        },
+        {
+          "lat": 51.564158,
+          "lon": -0.106825
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUFPK",
+      "b": "940GZZLUHAI",
+      "path": [
+        {
+          "lat": 51.564158,
+          "lon": -0.106825
+        },
+        {
+          "lat": 51.54635,
+          "lon": -0.103324
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUHAI",
+      "b": "940GZZLUKSX",
+      "path": [
+        {
+          "lat": 51.54635,
+          "lon": -0.103324
+        },
+        {
+          "lat": 51.530663,
+          "lon": -0.123194
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUKSX",
+      "b": "940GZZLUEUS",
+      "path": [
+        {
+          "lat": 51.530663,
+          "lon": -0.123194
+        },
+        {
+          "lat": 51.528089,
+          "lon": -0.132066
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUEUS",
+      "b": "940GZZLUWRR",
+      "path": [
+        {
+          "lat": 51.528089,
+          "lon": -0.132066
+        },
+        {
+          "lat": 51.524951,
+          "lon": -0.138321
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUWRR",
+      "b": "940GZZLUOXC",
+      "path": [
+        {
+          "lat": 51.524951,
+          "lon": -0.138321
+        },
+        {
+          "lat": 51.515224,
+          "lon": -0.141903
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUOXC",
+      "b": "940GZZLUGPK",
+      "path": [
+        {
+          "lat": 51.515224,
+          "lon": -0.141903
+        },
+        {
+          "lat": 51.506947,
+          "lon": -0.142787
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUGPK",
+      "b": "940GZZLUVIC",
+      "path": [
+        {
+          "lat": 51.506947,
+          "lon": -0.142787
+        },
+        {
+          "lat": 51.496359,
+          "lon": -0.143102
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUVIC",
+      "b": "940GZZLUPCO",
+      "path": [
+        {
+          "lat": 51.496359,
+          "lon": -0.143102
+        },
+        {
+          "lat": 51.489097,
+          "lon": -0.133761
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUPCO",
+      "b": "940GZZLUVXL",
+      "path": [
+        {
+          "lat": 51.489097,
+          "lon": -0.133761
+        },
+        {
+          "lat": 51.485743,
+          "lon": -0.124204
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUVXL",
+      "b": "940GZZLUSKW",
+      "path": [
+        {
+          "lat": 51.485743,
+          "lon": -0.124204
+        },
+        {
+          "lat": 51.472184,
+          "lon": -0.122644
+        }
+      ]
+    },
+    {
+      "line": "victoria",
+      "a": "940GZZLUSKW",
+      "b": "940GZZLUBXN",
+      "path": [
+        {
+          "lat": 51.472184,
+          "lon": -0.122644
+        },
+        {
+          "lat": 51.462618,
+          "lon": -0.114888
+        }
+      ]
+    },
+    {
+      "line": "waterloo-city",
+      "a": "940GZZLUBNK",
+      "b": "940GZZLUWLO",
+      "path": [
+        {
+          "lat": 51.51225,
+          "lon": -0.087792
+        },
+        {
+          "lat": 51.503299,
+          "lon": -0.11478
+        }
+      ]
+    }
+  ]
+}

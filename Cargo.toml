@@ -19,6 +19,13 @@ gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "88ee8d15
     "runtime_shaders",
 ] }
 mimalloc = "0.1"
+anyhow = "1.0.105"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tracing = "0.1.44"
+tracing-subscriber = "0.3.23"
+# Blocking HTTP: GPUI's executor isn't tokio. Default features give rustls and transparent gzip.
+ureq = "3.5.2"
 
 # Zed's own `[patch.crates-io]` doesn't apply to downstream workspaces, so this is copied from Zed's
 # root Cargo.toml at the pinned commit: it keeps an executor waker fix until async-task releases it.

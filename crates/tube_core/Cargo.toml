@@ -1,0 +1,23 @@
+[package]
+name = "tube_core"
+version = "0.1.0"
+description = "Data and logic for the live Tube map: TfL data, the network, train placement, geometry."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = false
+keywords = ["tfl", "london", "underground", "transit"]
+categories = ["science::geo"]
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+ureq.workspace = true
+
+[lints]
+workspace = true
