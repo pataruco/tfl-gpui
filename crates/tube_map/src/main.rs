@@ -5,6 +5,7 @@
 mod live;
 mod map_view;
 mod network_layer;
+mod network_view;
 mod overlay;
 mod trains_layer;
 

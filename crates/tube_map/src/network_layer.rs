@@ -40,6 +40,15 @@ pub struct Theme {
 }
 
 impl Theme {
+    /// Picks the light or dark theme to match the window's appearance.
+    #[must_use]
+    pub fn for_window(window: &gpui::Window) -> Self {
+        match window.appearance() {
+            gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark => Self::dark(),
+            gpui::WindowAppearance::Light | gpui::WindowAppearance::VibrantLight => Self::light(),
+        }
+    }
+
     /// Light mode: a pale land colour close to OpenStreetMap's, white halos.
     #[must_use]
     pub fn light() -> Self {

@@ -4,9 +4,9 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, FocusHandle, KeyBinding, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, PinchEvent, Pixels, Point, ScrollDelta, ScrollEvent, Subscription, Task, Window,
-    WindowAppearance, actions, canvas, div, prelude::*,
+    AnyView, App, Bounds, Entity, FocusHandle, KeyBinding, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels, Point, ScrollDelta, ScrollEvent,
+    StyleRefinement, Subscription, Task, Window, actions, canvas, div, prelude::*,
 };
 use jiff::Timestamp;
 use tube_core::{
@@ -14,7 +14,8 @@ use tube_core::{
     group_trains, match_trains, place,
 };
 
-use crate::network_layer::{self, Theme};
+use crate::network_layer::Theme;
+use crate::network_view::NetworkView;
 use crate::{live, overlay, trains_layer};
 
 actions!(
@@ -77,7 +78,7 @@ pub struct MovingTrain {
 /// What the canvas last painted: shared between the view (which handles input) and the canvas's
 /// paint closure (which is the only place that knows the map's size and position).
 #[derive(Debug, Clone, Copy, Default)]
-struct Camera {
+pub struct Camera {
     /// `None` until the first paint, or after a reset: the next paint fits the whole network.
     viewport: Option<Viewport>,
     /// Top-left of the map in window coordinates, to turn event positions into map pixels.
@@ -95,6 +96,8 @@ pub struct MapView {
     camera: Rc<Cell<Camera>>,
     /// Where the last drag event was, while the left button is held on the map.
     drag_from: Option<Point<Pixels>>,
+    /// Lines and stations, drawn once and reused until the view changes.
+    network_view: Entity<NetworkView>,
     focus_handle: FocusHandle,
     _appearance: Subscription,
     /// The TfL polling loop; dropping it stops polling.
@@ -127,13 +130,20 @@ impl MapView {
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
         let names = NameIndex::new(&network);
+        let geometry = Rc::new(Geometry::new(network));
+        let camera = Rc::new(Cell::new(Camera::default()));
+        let network_view = {
+            let (geometry, camera) = (Rc::clone(&geometry), Rc::clone(&camera));
+            cx.new(|cx| NetworkView::new(geometry, camera, window, cx))
+        };
         Self {
-            geometry: Rc::new(Geometry::new(network)),
+            geometry,
             names: Rc::new(names),
             live: LiveState::default(),
             trains: Rc::new(Vec::new()),
             visible: window.visibility().is_visible(),
-            camera: Rc::new(Cell::new(Camera::default())),
+            camera,
+            network_view,
             drag_from: None,
             focus_handle,
             _appearance: appearance,
@@ -192,7 +202,7 @@ impl MapView {
         if let Some(viewport) = camera.viewport.as_mut() {
             change(viewport);
             self.camera.set(camera);
-            cx.notify();
+            self.redraw_network(cx);
         }
     }
 
@@ -281,16 +291,20 @@ impl MapView {
         let mut camera = self.camera.get();
         camera.viewport = None;
         self.camera.set(camera);
+        self.redraw_network(cx);
+    }
+
+    /// The viewport changed: the cached lines and stations must be drawn again, and so must
+    /// the trains on top of them.
+    fn redraw_network(&self, cx: &mut Context<Self>) {
+        self.network_view.update(cx, |_, cx| cx.notify());
         cx.notify();
     }
 }
 
 impl Render for MapView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = match window.appearance() {
-            WindowAppearance::Dark | WindowAppearance::VibrantDark => Theme::dark(),
-            WindowAppearance::Light | WindowAppearance::VibrantLight => Theme::light(),
-        };
+        let theme = Theme::for_window(window);
         let now = Timestamp::now();
         let geometry = Rc::clone(&self.geometry);
         let trains = Rc::clone(&self.trains);
@@ -313,34 +327,55 @@ impl Render for MapView {
             .on_scroll(cx.listener(Self::scroll))
             .on_pinch(cx.listener(Self::pinch))
             .child(
+                div().absolute().size_full().child(
+                    AnyView::from(self.network_view.clone())
+                        .cached(StyleRefinement::default().size_full()),
+                ),
+            )
+            .child(
+                // Trains: the only layer redrawn every animation frame.
                 canvas(
                     |_, _, _| {},
                     move |bounds, (), window, _| {
-                        let mut state = camera.get();
-                        let viewport = if let Some(mut viewport) = state.viewport {
-                            // Keep centre and zoom when the window is resized.
-                            viewport.width = f64::from(bounds.size.width);
-                            viewport.height = f64::from(bounds.size.height);
-                            viewport
-                        } else {
-                            let Some((sw, ne)) = geometry.network().bounds() else {
-                                return;
-                            };
-                            fit_viewport(sw, ne, bounds)
-                        };
-                        state.viewport = Some(viewport);
-                        state.origin = bounds.origin;
-                        camera.set(state);
-                        network_layer::paint(geometry.network(), &viewport, bounds, &theme, window);
-                        trains_layer::paint(
-                            &geometry, &trains, &viewport, bounds, &theme, now, window,
-                        );
+                        if let Some(viewport) =
+                            resolve_viewport(&camera, geometry.network(), bounds)
+                        {
+                            trains_layer::paint(
+                                &geometry, &trains, &viewport, bounds, &theme, now, window,
+                            );
+                        }
                     },
                 )
+                .absolute()
                 .size_full(),
             )
             .child(status)
     }
+}
+
+/// Returns the viewport for a map drawn in `bounds`, and records it (and where the map is) in
+/// `camera` so input handlers can use it. Before the first paint, or after a reset, it fits the
+/// whole network; afterwards it keeps centre and zoom and just adopts the new size.
+///
+/// The network and train layers both call this with the same bounds, so they always agree.
+pub fn resolve_viewport(
+    camera: &Cell<Camera>,
+    network: &Network,
+    bounds: Bounds<Pixels>,
+) -> Option<Viewport> {
+    let mut state = camera.get();
+    let viewport = if let Some(mut viewport) = state.viewport {
+        viewport.width = f64::from(bounds.size.width);
+        viewport.height = f64::from(bounds.size.height);
+        viewport
+    } else {
+        let (sw, ne) = network.bounds()?;
+        fit_viewport(sw, ne, bounds)
+    };
+    state.viewport = Some(viewport);
+    state.origin = bounds.origin;
+    camera.set(state);
+    Some(viewport)
 }
 
 /// Fits the network's bounding box into `bounds`, leaving [`FIT_MARGIN`] on every side.
