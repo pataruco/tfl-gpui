@@ -1,13 +1,18 @@
 //! Data and logic for the live Tube map, with no GPUI dependency.
 //!
-//! This crate turns TfL's open data into a model of the Underground network and, in later
-//! milestones, into estimated train positions. Everything here is plain Rust so it tests fast.
+//! This crate turns TfL's open data into a model of the Underground network and estimated train
+//! positions. Everything here is plain Rust so it tests fast.
 
 mod error;
 mod geo;
 mod line;
+mod location;
+mod names;
 mod network;
+mod paths;
+mod snapshot;
 mod tfl;
+mod trains;
 
 pub use error::{DataError, TflError};
 pub use geo::{
@@ -15,8 +20,15 @@ pub use geo::{
     unproject,
 };
 pub use line::Line;
+pub use location::{Location, parse_location};
+pub use names::{NameIndex, normalise};
 pub use network::{Edge, Network, Station, StationId, parse_line_strings};
+pub use paths::{Geometry, point_along};
+pub use snapshot::{LiveState, LiveStatus, STALE_AFTER};
 pub use tfl::{
-    APP_KEY_ENV, Client, Direction, RouteSequence, StopPoint, StopPointSequence,
-    parse_route_sequence,
+    APP_KEY_ENV, Client, Direction, Prediction, RouteSequence, StopPoint, StopPointSequence,
+    parse_predictions, parse_route_sequence,
+};
+pub use trains::{
+    Stop, TrackPos, Train, group_trains, place, progress_after_leaving, progress_between,
 };

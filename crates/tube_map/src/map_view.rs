@@ -5,12 +5,17 @@ use std::rc::Rc;
 
 use gpui::{
     App, Bounds, FocusHandle, KeyBinding, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, PinchEvent, Pixels, Point, ScrollDelta, ScrollEvent, Subscription, Window,
+    MouseUpEvent, PinchEvent, Pixels, Point, ScrollDelta, ScrollEvent, Subscription, Task, Window,
     WindowAppearance, actions, canvas, div, prelude::*,
 };
-use tube_core::{LatLon, Network, ScreenPx, Viewport};
+use jiff::Timestamp;
+use tube_core::{
+    Geometry, LatLon, LiveState, NameIndex, Network, Prediction, ScreenPx, Train, Viewport,
+    group_trains,
+};
 
 use crate::network_layer::{self, Theme};
+use crate::{live, overlay, trains_layer};
 
 actions!(
     tube_map,
@@ -66,39 +71,57 @@ struct Camera {
     origin: Point<Pixels>,
 }
 
-/// The root view: the network drawn through a pannable, zoomable viewport.
+/// The root view: the network and live trains drawn through a pannable, zoomable viewport.
 pub struct MapView {
-    network: Rc<Network>,
+    geometry: Rc<Geometry>,
+    names: Rc<NameIndex>,
+    live: LiveState,
+    trains: Rc<Vec<Train>>,
     camera: Rc<Cell<Camera>>,
     /// Where the last drag event was, while the left button is held on the map.
     drag_from: Option<Point<Pixels>>,
     focus_handle: FocusHandle,
     _appearance: Subscription,
+    /// The TfL polling loop; dropping it stops polling.
+    _poll: Task<()>,
 }
 
 impl std::fmt::Debug for MapView {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("MapView")
-            .field("stations", &self.network.stations().len())
+            .field("stations", &self.geometry.network().stations().len())
+            .field("trains", &self.trains.len())
             .field("camera", &self.camera.get())
             .finish_non_exhaustive()
     }
 }
 
 impl MapView {
-    /// Creates the view and gives it keyboard focus so the zoom keys work straight away.
+    /// Creates the view, starts polling TfL, and takes keyboard focus so the zoom keys work
+    /// straight away.
     pub fn new(network: Network, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // Redraw when macOS switches between light and dark mode.
         let appearance = cx.observe_window_appearance(window, |_, _, cx| cx.notify());
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
+        let names = NameIndex::new(&network);
         Self {
-            network: Rc::new(network),
+            geometry: Rc::new(Geometry::new(network)),
+            names: Rc::new(names),
+            live: LiveState::default(),
+            trains: Rc::new(Vec::new()),
             camera: Rc::new(Cell::new(Camera::default())),
             drag_from: None,
             focus_handle,
             _appearance: appearance,
+            _poll: live::spawn_poller(cx),
         }
+    }
+
+    /// Takes the result of a TfL poll made at `now` and regroups the trains.
+    pub fn apply_live(&mut self, result: Result<Vec<Prediction>, String>, now: Timestamp) {
+        self.live.apply(result, now);
+        self.trains = Rc::new(group_trains(self.live.predictions()));
     }
 
     /// Applies `change` to the viewport (if the map has been painted yet) and redraws.
@@ -206,10 +229,15 @@ impl Render for MapView {
             WindowAppearance::Dark | WindowAppearance::VibrantDark => Theme::dark(),
             WindowAppearance::Light | WindowAppearance::VibrantLight => Theme::light(),
         };
-        let network = Rc::clone(&self.network);
+        let now = Timestamp::now();
+        let geometry = Rc::clone(&self.geometry);
+        let names = Rc::clone(&self.names);
+        let trains = Rc::clone(&self.trains);
         let camera = Rc::clone(&self.camera);
+        let status = overlay::status_bar(&self.live, self.trains.len(), now, &theme);
 
         div()
+            .relative()
             .size_full()
             .bg(theme.background)
             .key_context(KEY_CONTEXT)
@@ -234,7 +262,7 @@ impl Render for MapView {
                             viewport.height = f64::from(bounds.size.height);
                             viewport
                         } else {
-                            let Some((sw, ne)) = network.bounds() else {
+                            let Some((sw, ne)) = geometry.network().bounds() else {
                                 return;
                             };
                             fit_viewport(sw, ne, bounds)
@@ -242,11 +270,15 @@ impl Render for MapView {
                         state.viewport = Some(viewport);
                         state.origin = bounds.origin;
                         camera.set(state);
-                        network_layer::paint(&network, &viewport, bounds, &theme, window);
+                        network_layer::paint(geometry.network(), &viewport, bounds, &theme, window);
+                        trains_layer::paint(
+                            &geometry, &names, &trains, &viewport, bounds, &theme, now, window,
+                        );
                     },
                 )
                 .size_full(),
             )
+            .child(status)
     }
 }
 
