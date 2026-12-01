@@ -7,6 +7,7 @@ mod error;
 mod geo;
 mod line;
 mod location;
+mod motion;
 mod names;
 mod network;
 mod paths;
@@ -21,6 +22,7 @@ pub use geo::{
 };
 pub use line::Line;
 pub use location::{Location, parse_location};
+pub use motion::{EASE, Motion, match_trains};
 pub use names::{NameIndex, normalise};
 pub use network::{Edge, Network, Station, StationId, parse_line_strings};
 pub use paths::{Geometry, point_along};

@@ -121,27 +121,72 @@ fn zero_id_in_two_places_splits() {
 
 #[test]
 fn shared_id_two_trains() {
+    // One id on two Upminster-bound trains: each lists the stations ahead of it, so both list
+    // Embankment, minutes apart. Same station twice, far apart in time = two trains.
+    let stop = |naptan, station, eta, location| P {
+        vehicle: "010",
+        naptan,
+        station,
+        eta,
+        destination: "Upminster",
+        location,
+        line: "district",
+    };
     let records = [
-        P {
-            vehicle: "010",
-            naptan: "940GZZLUWSM",
-            station: "Westminster",
-            eta: 20,
-            destination: "Upminster",
-            location: "At Westminster",
-            line: "district",
-        },
-        P {
-            vehicle: "010",
-            naptan: "940GZZLUTNG",
-            station: "Turnham Green",
-            eta: 60,
-            destination: "Upminster",
-            location: "Between Gunnersbury and Turnham Green",
-            line: "district",
-        },
+        stop("940GZZLUWSM", "Westminster", 20, "At Westminster"),
+        stop("940GZZLUEMB", "Embankment", 140, "At Westminster"),
+        stop(
+            "940GZZLUTNG",
+            "Turnham Green",
+            60,
+            "Between Gunnersbury and Turnham Green",
+        ),
+        stop(
+            "940GZZLUEMB",
+            "Embankment",
+            1500,
+            "Between Gunnersbury and Turnham Green",
+        ),
     ];
-    assert_eq!(group_trains(&predictions(&records)).len(), 2);
+    let trains = group_trains(&predictions(&records));
+    assert_eq!(trains.len(), 2);
+    assert!(trains.iter().all(|t| t.timeline.len() == 2));
+}
+
+#[test]
+fn same_train_with_mixed_location_text_merges() {
+    // Real pattern (Victoria train 212): later stops carry older location text.
+    let stop = |naptan, station, eta, location| P {
+        vehicle: "212",
+        naptan,
+        station,
+        eta,
+        destination: "Brixton",
+        location,
+        line: "victoria",
+    };
+    let records = [
+        stop("940GZZLUEUS", "Euston", 60, "Approaching Euston"),
+        stop(
+            "940GZZLUWRR",
+            "Warren Street",
+            180,
+            "Left Kings Cross St. Pancras",
+        ),
+        stop(
+            "940GZZLUOXC",
+            "Oxford Circus",
+            300,
+            "Left Kings Cross St. Pancras",
+        ),
+    ];
+    let trains = group_trains(&predictions(&records));
+    assert_eq!(trains.len(), 1);
+    assert_eq!(trains[0].timeline.len(), 3);
+    assert_eq!(
+        trains[0].location,
+        Location::Approaching("Euston".to_owned())
+    );
 }
 
 #[test]
@@ -255,6 +300,16 @@ fn victoria_fixture_smoke() {
         );
         assert!(train.timeline.windows(2).all(|w| w[0].eta <= w[1].eta));
     }
+    // On the Victoria line train ids are reliable: each should be one train, not several.
+    let mut ids: Vec<&str> = trains.iter().map(|t| t.vehicle_id.as_str()).collect();
+    ids.sort_unstable();
+    let total = ids.len();
+    ids.dedup();
+    assert_eq!(
+        total,
+        ids.len(),
+        "a Victoria train id was split into several trains"
+    );
 }
 
 #[test]

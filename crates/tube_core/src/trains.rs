@@ -35,6 +35,11 @@ const APPROACHING_PROGRESS: f64 = 0.9;
 /// train reported twice (TfL sometimes has two sources for a train, 30 s apart).
 const NEAR_DUPLICATE_WINDOW_S: f64 = 60.0;
 
+/// A group listing the same station twice at least this far apart is two trains sharing an id.
+/// Smaller gaps are one train reported twice: at termini TfL lists both platforms, about a
+/// minute apart. Two real trains with the same id and destination are many minutes apart.
+const TWO_TRAINS_GAP_S: f64 = 180.0;
+
 /// A station a train is due at, and when.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stop {
@@ -102,11 +107,14 @@ struct Record<'a> {
 /// Groups predictions into trains (see the design's "Grouping" rules).
 ///
 /// 1. Identical predictions listed under two lines count once.
-/// 2. Predictions group by train id, destination and normalised location: all of one train's
-///    predictions share its location, so two trains sharing an id ("000") separate.
+/// 2. Predictions group by train id and destination (as traintimes.org.uk does). A train's later
+///    stops often carry older location text, so location text doesn't split a group, except:
+///    - the dummy ids ("000", blank) group by location too, since they cover many trains;
+///    - a group that lists the same station twice, more than a minute apart, is two trains
+///      sharing an id, and splits by location.
 /// 3. Two groups with the same id due at the same station within a minute merge.
 /// 4. Each train keeps its earliest prediction per station; its line is the one most of its
-///    predictions were listed under.
+///    predictions were listed under, and its location is its next stop's location text.
 ///
 /// Predictions for lines this app doesn't know are skipped.
 #[must_use]
@@ -136,17 +144,37 @@ pub fn group_trains(predictions: &[Prediction]) -> Vec<Train> {
     let mut groups: BTreeMap<(String, String, String), Vec<&Record<'_>>> = BTreeMap::new();
     for record in &records {
         let p = record.prediction;
-        let location = normalise_location(&p.current_location, everyday_name(&p.station_name));
+        // Dummy ids cover many trains, so only for them does location text split the group.
+        let location = if is_dummy_id(&p.vehicle_id) {
+            location_key(p)
+        } else {
+            String::new()
+        };
         groups
             .entry((p.vehicle_id.clone(), destination_key(p), location))
             .or_default()
             .push(record);
     }
 
-    let mut trains: Vec<Train> = groups
-        .into_iter()
-        .map(|((vehicle_id, _, location), members)| build_train(vehicle_id, &location, members))
-        .collect();
+    let mut trains: Vec<Train> = Vec::new();
+    for ((vehicle_id, _, _), members) in groups {
+        if lists_a_station_twice(&members) {
+            let mut by_location: BTreeMap<String, Vec<&Record<'_>>> = BTreeMap::new();
+            for record in members {
+                by_location
+                    .entry(location_key(record.prediction))
+                    .or_default()
+                    .push(record);
+            }
+            trains.extend(
+                by_location
+                    .into_values()
+                    .map(|m| build_train(vehicle_id.clone(), m)),
+            );
+        } else {
+            trains.push(build_train(vehicle_id, members));
+        }
+    }
     merge_near_duplicates(&mut trains);
     trains.sort_by(|a, b| {
         (a.line, &a.vehicle_id, a.timeline[0].eta).cmp(&(b.line, &b.vehicle_id, b.timeline[0].eta))
@@ -154,7 +182,7 @@ pub fn group_trains(predictions: &[Prediction]) -> Vec<Train> {
     trains
 }
 
-fn build_train(vehicle_id: String, location: &str, mut members: Vec<&Record<'_>>) -> Train {
+fn build_train(vehicle_id: String, mut members: Vec<&Record<'_>>) -> Train {
     members.sort_by_key(|r| r.prediction.expected_arrival);
     let mut votes: BTreeMap<Line, usize> = BTreeMap::new();
     let mut timeline: Vec<Stop> = Vec::new();
@@ -187,7 +215,8 @@ fn build_train(vehicle_id: String, location: &str, mut members: Vec<&Record<'_>>
             .as_deref()
             .map(|d| everyday_name(d).to_owned())
             .or_else(|| first.towards.clone()),
-        location: parse_location(location),
+        // The next stop's record has the freshest idea of where the train is.
+        location: parse_location(&location_key(first)),
         prediction_ids,
         timeline,
     }
@@ -221,6 +250,31 @@ fn merge_near_duplicates(trains: &mut Vec<Train>) {
         }
     }
     *trains = kept;
+}
+
+/// TfL's placeholder train ids: "000" (and blank) stand for many unrelated trains.
+fn is_dummy_id(vehicle_id: &str) -> bool {
+    vehicle_id.is_empty() || vehicle_id.chars().all(|c| c == '0')
+}
+
+/// A record's location text, normalised so all records of one train at one moment agree.
+fn location_key(p: &Prediction) -> String {
+    normalise_location(&p.current_location, everyday_name(&p.station_name))
+}
+
+/// True if the group lists one station twice at least [`TWO_TRAINS_GAP_S`] apart: one train
+/// can't be due at the same station twice within its next half hour, so it's two trains.
+fn lists_a_station_twice(members: &[&Record<'_>]) -> bool {
+    let mut first_eta: HashMap<&str, Timestamp> = HashMap::new();
+    members.iter().any(|record| {
+        let p = record.prediction;
+        match first_eta.insert(p.naptan_id.as_str(), p.expected_arrival) {
+            Some(other) => {
+                p.expected_arrival.duration_since(other).as_secs_f64().abs() >= TWO_TRAINS_GAP_S
+            }
+            None => false,
+        }
+    })
 }
 
 /// The destination part of a train's grouping key: whatever TfL gives, in order of reliability.
