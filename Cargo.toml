@@ -23,7 +23,8 @@ anyhow = "1.0.105"
 # Timestamps for TfL predictions; chrono is flagged unmaintained by cargo-audit (RUSTSEC-2026-0543).
 jiff = { version = "1.0.3", features = ["serde"] }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+# `float_roundtrip`: parse floats exactly, so the committed data files rebuild bit for bit.
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 tracing = "0.1.44"
 tracing-subscriber = "0.3.23"
 # Blocking HTTP: GPUI's executor isn't tokio. Default features give rustls and transparent gzip.

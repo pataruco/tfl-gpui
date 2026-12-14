@@ -470,6 +470,14 @@ Instruments · Rust state machines, `Duration` arithmetic.
 
 ### Task M6: Real track curves
 
+> **As built (2026-12-12).** Scouting all 379 edges changed the plan below in two ways. The data
+> comes from the OSM API (`relation/{id}/full.json`, with Overpass only listing relation ids) into a
+> committed snapshot, `data/osm/routes.json`; `build_network --refresh-osm` refetches it and
+> `--offline` re-curves without calling TfL. And matching needs more rules than chain-snap-cut:
+> serving relations, every pass of a loop, terminus snaps, detour and short-edge checks, and
+> bending the ends onto the station dots. The spec's "Real track curves" section lists them, and
+> `tests/track.rs` has a test for each.
+
 **You'll see:** every line following its real route — the Victoria line's bends under central London,
 the Metropolitan's sweep out to Amersham, the Northern line's branches — with trains riding the curves.
 **Learn:** GPUI path cost at scale (thousands of points) and drawing per-zoom simplified copies ·

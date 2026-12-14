@@ -6,6 +6,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::geo::pair;
 use crate::{DataError, LatLon, Line, RouteSequence, StopPoint};
 
 /// Suffix TfL puts on every station name; dropped to get the everyday name.
@@ -58,12 +59,14 @@ pub struct Edge {
     pub a: StationId,
     /// The other end.
     pub b: StationId,
-    /// The track from `a` to `b`: two points until real curves arrive (milestone M6).
+    /// The track from `a` to `b`: the real curve from OpenStreetMap where one was found,
+    /// otherwise the straight segment between the stations.
+    #[serde(with = "pair::list")]
     pub path: Vec<LatLon>,
 }
 
 /// The on-disk form of a [`Network`]: JSON object keys must be strings, so it stores plain lists.
-#[derive(Serialize, Deserialize)]
+#[derive(Deserialize)]
 struct NetworkFile {
     stations: Vec<Station>,
     edges: Vec<Edge>,
@@ -162,20 +165,19 @@ impl Network {
         Some((sw, ne))
     }
 
-    /// Saves the network as pretty-printed JSON, so changes diff well in git.
+    /// Saves the network as JSON with one station or edge per line, so a rebuild diffs well in
+    /// git: a changed curve shows up as its one edge's line.
     ///
     /// # Errors
     ///
     /// Returns a [`DataError`] if the file can't be written.
     pub fn save(&self, path: &Path) -> Result<(), DataError> {
         let what = || path.display().to_string();
-        let file = NetworkFile {
-            stations: self.stations.clone(),
-            edges: self.edges.clone(),
-        };
-        let mut json =
-            serde_json::to_string_pretty(&file).map_err(|e| DataError::json(what(), e))?;
-        json.push('\n');
+        let mut json = String::from("{\n\"stations\": [\n");
+        json += &one_per_line(&self.stations).map_err(|e| DataError::json(what(), e))?;
+        json += "],\n\"edges\": [\n";
+        json += &one_per_line(&self.edges).map_err(|e| DataError::json(what(), e))?;
+        json += "]\n}\n";
         std::fs::write(path, json).map_err(|e| DataError::io(what(), e))
     }
 
@@ -211,11 +213,32 @@ impl Network {
     /// The path always runs from `a` to `b`, whichever way round the edge is stored.
     #[must_use]
     pub fn path(&self, line: Line, a: &StationId, b: &StationId) -> Option<Vec<LatLon>> {
+        let (i, reversed) = self.find_edge(line, a, b)?;
+        let path = &self.edges[i].path;
+        Some(if reversed {
+            path.iter().rev().copied().collect()
+        } else {
+            path.clone()
+        })
+    }
+
+    /// Finds the edge of `line` joining `a` and `b`: its index in [`Network::edges`], and
+    /// `true` if it's stored the other way round (from `b` to `a`).
+    #[must_use]
+    pub fn find_edge(&self, line: Line, a: &StationId, b: &StationId) -> Option<(usize, bool)> {
         if let Some(&i) = self.index.edge.get(&(line, a.clone(), b.clone())) {
-            return Some(self.edges[i].path.clone());
+            return Some((i, false));
         }
-        let &i = self.index.edge.get(&(line, b.clone(), a.clone()))?;
-        Some(self.edges[i].path.iter().rev().copied().collect())
+        self.index
+            .edge
+            .get(&(line, b.clone(), a.clone()))
+            .map(|&i| (i, true))
+    }
+
+    /// Builds a network from its stations and edges, for example after replacing edge paths.
+    #[must_use]
+    pub fn new(stations: Vec<Station>, edges: Vec<Edge>) -> Self {
+        Self::indexed(stations, edges)
     }
 
     fn indexed(stations: Vec<Station>, edges: Vec<Edge>) -> Self {
@@ -302,6 +325,16 @@ impl Builder {
             });
         }
     }
+}
+
+/// Serializes each item as compact JSON on its own line, separated by commas.
+fn one_per_line<T: Serialize>(items: &[T]) -> Result<String, serde_json::Error> {
+    let mut out = String::new();
+    for (i, item) in items.iter().enumerate() {
+        out += &serde_json::to_string(item)?;
+        out += if i + 1 < items.len() { ",\n" } else { "\n" };
+    }
+    Ok(out)
 }
 
 /// Drops TfL's " Underground Station" suffix: `"Oxford Circus Underground Station"` → `"Oxford Circus"`.

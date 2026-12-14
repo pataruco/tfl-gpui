@@ -505,8 +505,13 @@ fn screen_path_reverses() {
     let forward = geometry.screen_path(Line::Victoria, &a, &b, &viewport);
     let mut backward = geometry.screen_path(Line::Victoria, &b, &a, &viewport);
     backward.reverse();
-    assert_eq!(forward.len(), 2);
     assert_eq!(forward, backward);
+    // Curved since M6, so any number of points, but it starts and ends on the stations.
+    let on_screen =
+        |id: &StationId| viewport.to_screen(geometry.network().station(id).expect("station").pos);
+    assert!(forward.len() >= 2);
+    assert_eq!(forward[0], on_screen(&a));
+    assert_eq!(forward[forward.len() - 1], on_screen(&b));
 }
 
 #[test]

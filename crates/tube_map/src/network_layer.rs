@@ -4,7 +4,7 @@ use gpui::{
     Bounds, Hsla, LineCap, LineJoin, PathBuilder, PathStyle, Pixels, Point, StrokeOptions, Window,
     fill, point, px, rgb, size,
 };
-use tube_core::{Line, Network, ScreenPx, Viewport};
+use tube_core::{Geometry, Line, ScreenPx, Viewport};
 
 /// Width of each line's stroke. Wide enough to read the colour at whole-London zoom, narrow
 /// enough that parallel lines in central London don't merge into one blob.
@@ -80,23 +80,24 @@ impl Theme {
 
 /// Paints every line, then every station, for `viewport` inside `bounds`.
 pub fn paint(
-    network: &Network,
+    geometry: &Geometry,
     viewport: &Viewport,
     bounds: Bounds<Pixels>,
     theme: &Theme,
     window: &mut Window,
 ) {
     let origin = bounds.origin;
+    let network = geometry.network();
 
     // Halos first, then all the coloured lines, so no halo is drawn on top of a line.
     for line in Line::ALL {
         let width = LINE_WIDTH + 2.0 * CASING_WIDTH;
-        if let Some(path) = line_path(network, line, viewport, origin, width) {
+        if let Some(path) = line_path(geometry, line, viewport, origin, width) {
             window.paint_path(path, theme.casing);
         }
     }
     for line in Line::ALL {
-        if let Some(path) = line_path(network, line, viewport, origin, LINE_WIDTH) {
+        if let Some(path) = line_path(geometry, line, viewport, origin, LINE_WIDTH) {
             window.paint_path(path, rgb(line.colour()));
         }
     }
@@ -117,9 +118,10 @@ pub fn paint(
 }
 
 /// Builds one stroked path holding every edge of `line`: GPUI does CPU work per path each
-/// frame, so 11 long paths are much cheaper than ~380 short ones.
+/// frame, so 11 long paths are much cheaper than ~380 short ones. Each edge uses its copy
+/// simplified for the current zoom, so a zoomed-out map doesn't stroke thousands of hidden points.
 fn line_path(
-    network: &Network,
+    geometry: &Geometry,
     line: Line,
     viewport: &Viewport,
     origin: Point<Pixels>,
@@ -133,9 +135,10 @@ fn line_path(
     };
     let mut builder = PathBuilder::stroke(px(width)).with_style(PathStyle::Stroke(options));
     let mut any = false;
-    for edge in network.edges().iter().filter(|edge| edge.line == line) {
-        let mut points = edge
-            .path
+    let edges = geometry.network().edges().iter().enumerate();
+    for (index, _) in edges.filter(|(_, edge)| edge.line == line) {
+        let mut points = geometry
+            .edge_path(index, viewport.zoom)
             .iter()
             .map(|ll| to_point(origin, viewport.to_screen(*ll)));
         let Some(first) = points.next() else { continue };
