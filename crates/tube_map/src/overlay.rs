@@ -11,6 +11,10 @@ use crate::network_layer::Theme;
 const TFL_CREDITS: &str = "Powered by TfL Open Data · Contains OS data © Crown copyright and \
                            database rights 2016 · Geomni UK Map data © and database rights [2019]";
 
+/// OpenStreetMap's ODbL attribution for the track curves (osm.org/copyright). It sits in its own
+/// element that never truncates, so it stays visible however narrow the window.
+const OSM_CREDIT: &str = "Track © OpenStreetMap contributors";
+
 /// Time zone the status bar shows times in: TfL's, whatever the Mac is set to.
 const LONDON: &str = "Europe/London";
 
@@ -39,7 +43,8 @@ pub fn status_bar(live: &LiveState, trains: usize, now: Timestamp, theme: &Theme
         .bg(theme.status_background)
         .text_color(theme.status_text)
         .child(div().flex_none().child(text))
-        .child(div().truncate().child(TFL_CREDITS))
+        .child(div().flex_1().min_w_0().truncate().child(TFL_CREDITS))
+        .child(div().flex_none().child(OSM_CREDIT))
         .into_any_element()
 }
 

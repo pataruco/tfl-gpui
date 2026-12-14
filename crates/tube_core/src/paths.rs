@@ -1,27 +1,67 @@
 //! The one place that turns "line L between stations A and B" into a path on screen.
 //!
-//! Drawing, train placement and (later) hit-testing all go through [`Geometry::screen_path`],
-//! so real track curves (M6) and side-by-side strands (M7) only change this module.
+//! Drawing, train placement and (later) hit-testing all go through [`Geometry`], so real track
+//! curves (M6) and side-by-side strands (M7) only change this module.
+//!
+//! Real curves have thousands of points, most of them invisible when zoomed out: at zoom 10 a
+//! whole Tube station-to-station curve can fit in a few pixels. So each edge's path is simplified
+//! once per whole zoom level, and drawing uses the copy for the current level.
 
-use crate::{Line, Network, ScreenPx, StationId, TrackPos, Viewport};
+use crate::{
+    LatLon, Line, MAX_ZOOM, MIN_ZOOM, Network, ScreenPx, StationId, TrackPos, Viewport, project,
+    simplify,
+};
+
+/// How far, in pixels at a level's own zoom, a simplified path may stray from the real one.
+/// Drawn up to one level deeper (2× larger), that stays under a pixel.
+const SIMPLIFY_TOLERANCE_PX: f64 = 0.5;
 
 /// The network plus everything needed to draw its paths on screen.
 #[derive(Debug, Clone)]
 pub struct Geometry {
     network: Network,
+    /// `levels[edge][z]`: that edge's path simplified for zoom `MIN_ZOOM + z`.
+    levels: Vec<Vec<Vec<LatLon>>>,
 }
 
 impl Geometry {
-    /// Wraps a network.
+    /// Wraps a network, simplifying every edge's path for each zoom level.
     #[must_use]
     pub fn new(network: Network) -> Self {
-        Self { network }
+        let levels = network
+            .edges()
+            .iter()
+            .map(|edge| {
+                let world: Vec<_> = edge.path.iter().map(|&ll| project(ll, 0.0)).collect();
+                zoom_levels()
+                    .map(|zoom| {
+                        // At zoom 0 the world is 256 px wide, so a pixel at `zoom` is 2^-zoom.
+                        let tolerance = SIMPLIFY_TOLERANCE_PX * (-zoom).exp2();
+                        simplify(&world, tolerance)
+                            .into_iter()
+                            .map(|i| edge.path[i])
+                            .collect()
+                    })
+                    .collect()
+            })
+            .collect();
+        Self { network, levels }
     }
 
     /// Returns the network.
     #[must_use]
     pub fn network(&self) -> &Network {
         &self.network
+    }
+
+    /// Returns edge `index`'s path simplified for drawing at `zoom`, in the edge's stored
+    /// direction; empty if there's no such edge.
+    #[must_use]
+    pub fn edge_path(&self, index: usize, zoom: f64) -> &[LatLon] {
+        self.levels
+            .get(index)
+            .and_then(|levels| levels.get(level_of(zoom)))
+            .map_or(&[], Vec::as_slice)
     }
 
     /// Returns the path of `line` from `a` to `b` in window pixels, or an empty path if they
@@ -34,9 +74,16 @@ impl Geometry {
         b: &StationId,
         viewport: &Viewport,
     ) -> Vec<ScreenPx> {
-        self.network
-            .path(line, a, b)
-            .map_or_default(|path| path.into_iter().map(|ll| viewport.to_screen(ll)).collect())
+        let Some((index, reversed)) = self.network.find_edge(line, a, b) else {
+            return Vec::new();
+        };
+        let path = self.edge_path(index, viewport.zoom);
+        let to_screen = |ll: &LatLon| viewport.to_screen(*ll);
+        if reversed {
+            path.iter().rev().map(to_screen).collect()
+        } else {
+            path.iter().map(to_screen).collect()
+        }
     }
 
     /// Returns where `pos` is in window pixels, or `None` if its stations aren't adjacent.
@@ -45,6 +92,21 @@ impl Geometry {
         let path = self.screen_path(pos.line, &pos.from, &pos.to, viewport);
         (!path.is_empty()).then(|| point_along(&path, pos.progress))
     }
+}
+
+/// The whole zoom levels paths are simplified for.
+fn zoom_levels() -> impl Iterator<Item = f64> {
+    std::iter::successors(Some(MIN_ZOOM), |z| (*z < MAX_ZOOM).then_some(z + 1.0))
+}
+
+/// Index of the simplified copy to draw at `zoom`: the whole level at or below it.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the value is clamped to 0..=(MAX_ZOOM - MIN_ZOOM), a handful of levels"
+)]
+fn level_of(zoom: f64) -> usize {
+    (zoom.clamp(MIN_ZOOM, MAX_ZOOM) - MIN_ZOOM).floor() as usize
 }
 
 /// Returns the point `progress` (0.0–1.0, clamped) of the way along `path`, by distance.

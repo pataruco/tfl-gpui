@@ -10,26 +10,34 @@ mod location;
 mod motion;
 mod names;
 mod network;
+mod osm;
 mod paths;
 mod snapshot;
 mod tfl;
+mod track;
 mod trains;
 
 pub use error::{DataError, TflError};
 pub use geo::{
     LatLon, MAX_LATITUDE, MAX_ZOOM, MIN_ZOOM, ScreenPx, TILE_SIZE, Viewport, WorldPx, project,
-    unproject,
+    simplify, unproject,
 };
 pub use line::Line;
 pub use location::{Location, parse_location};
 pub use motion::{EASE, Motion, match_trains};
 pub use names::{NameIndex, normalise};
 pub use network::{Edge, Network, Station, StationId, parse_line_strings};
+pub use osm::{OsmRoute, OsmSnapshot, OsmStop, OsmWay, parse_full_relation, parse_route_ids};
 pub use paths::{Geometry, point_along};
 pub use snapshot::{LiveState, LiveStatus, STALE_AFTER};
 pub use tfl::{
     APP_KEY_ENV, Client, Direction, Prediction, RouteSequence, StopPoint, StopPointSequence,
     parse_predictions, parse_route_sequence,
+};
+pub use track::{
+    Curve, DETOUR_RATIO, DETOUR_STATION_M, EdgeReport, Fallback, MAX_SNAP_SHARE, Outcome,
+    RATIO_SLACK, SNAP_MAX_M, STOP_MATCH_M, Snap, TERMINUS_STOP_M, Track, chain_ways, curve_network,
+    distance_m, warp_join,
 };
 pub use trains::{
     Stop, TrackPos, Train, group_trains, place, progress_after_leaving, progress_between,

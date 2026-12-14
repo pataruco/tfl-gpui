@@ -113,9 +113,12 @@ only.
 tagged `network=London Underground`: 98 relations, one per service pattern and direction (plus a
 Central line "sidings" relation to skip), each with `ref` (e.g. `Victoria`, `Hammersmith & City`) and
 `colour` tags. Their members are `railway=subway` ways — Victoria, Brixton → Walthamstow Central, is
-32 ways. Fetch once through the Overpass API (`relation[…]["ref"="Victoria"]; out geom;` returns each
-member way's coordinates). The public Overpass server and its mirrors are sometimes at capacity —
-retry with backoff and keep the responses as fixtures. Licence ODbL: credit
+32 ways. Members carry roles: track ways have an empty role, stops are nodes whose role starts with
+`stop`, in running order. The public Overpass server is often at capacity and `out geom` lacks stop
+names, so (as built in M6, 2026-12-12) Overpass only lists the relation ids (`out tags`, tried on
+mirrors in turn) and each relation comes from the OSM API's `relation/{id}/full.json`, which has
+every node's coordinates and tags. 28 of the 98 relations were edited in the month before, so the
+trimmed result is committed as `data/osm/routes.json` and only refreshed on request. Licence ODbL: credit
 "© OpenStreetMap contributors"; `network.json` becomes ODbL-derived data. OSM's colour tags differ
 from TfL's (Central `#e42313` vs `#DC241F`) — keep TfL's.
 
@@ -153,7 +156,7 @@ tfl-gpui/
 │  ├─ tube_core/              # plain Rust, no GPUI → `cargo test -p tube_core` stays fast
 │  │  ├─ src/line.rs          # enum Line: TfL ids, OSM refs, colours
 │  │  ├─ src/tfl.rs           # TfL serde types + ureq client
-│  │  ├─ src/osm.rs           # Overpass client + route relations
+│  │  ├─ src/osm.rs           # OSM route relations: parsing + the committed snapshot
 │  │  ├─ src/network.rs       # stations, station-to-station edges with paths, adjacency
 │  │  ├─ src/track.rs         # chain ways, snap stations, cut curves, simplify
 │  │  ├─ src/names.rs         # station-name normaliser + aliases
@@ -171,14 +174,15 @@ tfl-gpui/
 │  │  └─ tests/fixtures/      # real TfL and Overpass JSON captured once
 │  └─ tube_map/               # the GPUI app
 │     └─ src/  main · map_view · network_layer · trains_layer · tile_layer · overlay · panel · live
-└─ data/network.json          # committed output of build_network
+├─ data/network.json          # committed output of build_network
+└─ data/osm/routes.json       # committed OSM snapshot: route track ways + stops
 ```
 
 ```mermaid
 flowchart LR
   subgraph Build["build time, run rarely"]
     TfLS["TfL route sequences"] --> BN["build_network"]
-    OSMR["OSM routes via Overpass"] --> BN
+    OSMR["OSM routes: snapshot, refreshed on request"] --> BN
   end
   BN --> Net["data/network.json"]
   TfL["TfL API"] -->|"arrivals every 30 s"| Live["live.rs poller"]
@@ -233,19 +237,42 @@ For each train in a snapshot (progress = fraction of the path's length):
    train backwards, and ease to a new estimate over about a second.
 
 ### Real track curves
-Built by `build_network`:
-1. For each line, fetch its OSM route relations with member geometry; skip the sidings relation.
-2. For each pair of adjacent stations on that line, find a relation of the same line whose track passes
-   both: chain its ways into one polyline (reversing ways where needed), snap each station to its
-   nearest point on the track (within 300 m), and cut the track between the two snap points.
-3. If either station doesn't snap, keep the straight segment and report it.
-4. Measure distances in a local flat projection (x = lon · cos 51.5°, y = lat, scaled to metres) —
-   accurate enough across London.
+Built by `build_network` (`tube_core::track`). The rules below came from scouting all 379 edges
+against OSM on 2026-12-11; each fixes a case that failed without it.
+1. Read each line's OSM route relations from the snapshot; skip those named siding, depot or
+   "between switches". Track = ways with an empty role; stops = nodes whose role starts with `stop`.
+2. Chain each relation's ways into polylines by exact coordinate equality, reversing ways as needed.
+3. Map each relation's stops to the nearest station of the same line within 400 m. Prefer relations
+   that stop at the edge's two stations one after the other; only if none does, use every relation
+   of the line and report it. (Without this, Camden Town–Euston ran via Mornington Crescent.)
+4. Snap each station to every *pass* of the track within 300 m and cut between the closest pair of
+   passes along it: the Circle line passes Edgware Road and Paddington twice. Never raise 300 m —
+   400 m snaps West Kensington onto Earl's Court's track.
+5. A station beyond 300 m may snap to a track end if the relation's own stop for it lies within 50 m
+   of that end (Heathrow Terminal 5, 328 m).
+6. Among candidates no more than 0.2 longer (as a multiple of the straight distance) than the most
+   direct one, and no longer than 1.6× while the most direct one isn't, pick the one whose stations
+   snapped closest; then the ratio nearest 1; then the lowest relation id. "Most direct" only counts
+   cuts at least as long as the straight line: a shorter cut means far snaps onto a partial piece of
+   track, and must not squeeze out a real curve.
+7. Over 1.6×: straight (reported) if the curve passes within 150 m of another station of the line;
+   otherwise keep it — Heathrow's one-way T4 loop and the Jubilee's swing past Regent's Park are real.
+8. Straight if the larger snap distance is over half the curve's length (very short edges).
+9. Bend the cut's ends onto the station dots: point k at distance s of L moves by
+   (1 − s/L)(A − start) + (s/L)(B − end). TfL gives one point per station complex, up to ~270 m from
+   a line's platforms; report any end bent more than 90°.
+10. Store curves at a quarter-pixel of detail at zoom 17; the app simplifies once per whole zoom
+    level (Douglas–Peucker, 0.5 px) and draws the copy for the current level.
+11. Distances are in a local flat projection (x = lon · cos 51.5°, y = lat, scaled to metres) —
+    accurate enough across London. Each rebuild prints the fallbacks, edges to check by eye, and
+    the curves that moved more than 20 m since the last build.
 
 ### Side-by-side strands
 1. Corridors: for every pair of adjacent stations, the set of *visible* lines running between them,
-   drawn along one shared representative path (the first line, in the global order, that has a curve
-   there) so lines in a corridor stay parallel.
+   drawn along one shared representative path so lines in a corridor stay parallel. Group lines into
+   a corridor only where their curves really run together (within about 30 m, Hausdorff distance) —
+   the same two stations can be joined by different tracks on different lines — and use the curve
+   with the best match (served, closest snaps) as the representative.
 2. Slots: order lines by one fixed global order; on a corridor carrying n lines, line i sits
    (i − (n−1)/2) × spacing to the left of the path's direction (spacing ≈ line width + 1 px).
 3. Orientation: give each run of consecutive corridors carrying the same set of lines one direction, so

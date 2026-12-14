@@ -165,6 +165,113 @@ impl fmt::Display for LatLon {
     }
 }
 
+/// Simplifies a polyline with the Douglas–Peucker algorithm and returns the indices it keeps.
+///
+/// Every dropped point lies within `tolerance` of the simplified line, measured in the same units
+/// as the points (world pixels, so a tolerance means "this many pixels at that zoom"). The first
+/// and last points are always kept, so joined paths stay joined. Distances are to the simplified
+/// *segment*, not the infinite line through it, so a loop whose ends meet keeps its shape.
+#[must_use]
+pub fn simplify(points: &[WorldPx], tolerance: f64) -> Vec<usize> {
+    let n = points.len();
+    if n <= 2 {
+        return (0..n).collect();
+    }
+    let mut keep = vec![false; n];
+    keep[0] = true;
+    keep[n - 1] = true;
+    let mut stack = vec![(0, n - 1)];
+    while let Some((start, end)) = stack.pop() {
+        let farthest = (start + 1..end)
+            .map(|k| (k, segment_distance(points[k], points[start], points[end])))
+            .max_by(|x, y| x.1.total_cmp(&y.1));
+        if let Some((k, distance)) = farthest
+            && distance > tolerance
+        {
+            keep[k] = true;
+            stack.push((start, k));
+            stack.push((k, end));
+        }
+    }
+    (0..n).filter(|&i| keep[i]).collect()
+}
+
+/// Distance from `p` to the segment from `a` to `b`.
+fn segment_distance(p: WorldPx, a: WorldPx, b: WorldPx) -> f64 {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let length_sq = dx * dx + dy * dy;
+    let t = if length_sq == 0.0 {
+        0.0
+    } else {
+        (((p.x - a.x) * dx + (p.y - a.y) * dy) / length_sq).clamp(0.0, 1.0)
+    };
+    (p.x - (a.x + t * dx)).hypot(p.y - (a.y + t * dy))
+}
+
+/// Serde helpers that store a [`LatLon`] as a compact `[lat, lon]` pair, which keeps the
+/// committed data files a fraction of the size of `{"lat": …, "lon": …}` objects.
+pub(crate) mod pair {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use super::LatLon;
+
+    /// Converts to a `[lat, lon]` pair.
+    pub(crate) fn to(ll: LatLon) -> [f64; 2] {
+        [ll.lat, ll.lon]
+    }
+
+    /// Converts from a `[lat, lon]` pair.
+    pub(crate) fn from([lat, lon]: [f64; 2]) -> LatLon {
+        LatLon { lat, lon }
+    }
+
+    /// Serializes one point as a pair (`#[serde(with = "pair")]`).
+    pub(crate) fn serialize<S: Serializer>(ll: &LatLon, s: S) -> Result<S::Ok, S::Error> {
+        to(*ll).serialize(s)
+    }
+
+    /// Deserializes one point from a pair.
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<LatLon, D::Error> {
+        <[f64; 2]>::deserialize(d).map(from)
+    }
+
+    /// The same for a list of points (`#[serde(with = "pair::list")]`).
+    pub(crate) mod list {
+        use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+        use super::{LatLon, from, to};
+
+        /// Serializes points as a list of pairs.
+        pub(crate) fn serialize<S: Serializer>(points: &[LatLon], s: S) -> Result<S::Ok, S::Error> {
+            let pairs: Vec<[f64; 2]> = points.iter().copied().map(to).collect();
+            pairs.serialize(s)
+        }
+
+        /// A point as either a pair or a `{"lat": …, "lon": …}` object, the form files written
+        /// before milestone M6 use.
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Point {
+            Pair([f64; 2]),
+            Object(LatLon),
+        }
+
+        /// Deserializes points from a list of pairs (or of objects).
+        pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
+            d: D,
+        ) -> Result<Vec<LatLon>, D::Error> {
+            let points = Vec::<Point>::deserialize(d)?;
+            Ok(points
+                .into_iter()
+                .map(|p| match p {
+                    Point::Pair(pair) => from(pair),
+                    Point::Object(ll) => ll,
+                })
+                .collect())
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -317,5 +424,46 @@ mod tests {
         viewport.pan_by(100.0, 0.0);
         let after = viewport.to_screen(CENTRAL_LONDON);
         assert!(close(after.x - before.x, 100.0, 1e-6) && close(after.y, before.y, 1e-6));
+    }
+
+    fn px(points: &[(f64, f64)]) -> Vec<WorldPx> {
+        points.iter().map(|&(x, y)| WorldPx { x, y }).collect()
+    }
+
+    #[test]
+    fn simplify_keeps_endpoints_and_drops_points_within_tolerance() {
+        // A gentle wobble under 1 px collapses to the two ends.
+        let wobble = px(&[(0.0, 0.0), (10.0, 0.4), (20.0, -0.3), (30.0, 0.0)]);
+        assert_eq!(simplify(&wobble, 1.0), vec![0, 3]);
+        // A right-angle corner keeps its corner; the 0.4 px wobbles either side go.
+        let corner = px(&[
+            (0.0, 0.0),
+            (10.0, 0.4),
+            (20.0, 0.0),
+            (19.6, 10.0),
+            (20.0, 20.0),
+        ]);
+        assert_eq!(simplify(&corner, 1.0), vec![0, 2, 4]);
+    }
+
+    #[test]
+    fn simplify_keeps_short_paths_whole() {
+        assert_eq!(simplify(&px(&[(0.0, 0.0), (5.0, 5.0)]), 1.0), vec![0, 1]);
+        assert_eq!(simplify(&[], 1.0), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn simplify_keeps_a_loop_whose_ends_meet() {
+        // Measured against the segment (here a single point), the far side of the loop survives.
+        let ring = px(&[
+            (0.0, 0.0),
+            (10.0, 0.0),
+            (10.0, 10.0),
+            (0.0, 10.0),
+            (0.0, 0.0),
+        ]);
+        let kept = simplify(&ring, 1.0);
+        assert!(kept.len() >= 3, "kept {kept:?}");
+        assert_eq!((kept[0], kept[kept.len() - 1]), (0, 4));
     }
 }

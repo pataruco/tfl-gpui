@@ -55,7 +55,7 @@ impl Render for NetworkView {
                 |_, _, _| {},
                 move |bounds, (), window, _| {
                     if let Some(viewport) = resolve_viewport(&camera, geometry.network(), bounds) {
-                        network_layer::paint(geometry.network(), &viewport, bounds, &theme, window);
+                        network_layer::paint(&geometry, &viewport, bounds, &theme, window);
                     }
                 },
             )
