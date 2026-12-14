@@ -588,28 +588,44 @@ width, painting it; caching shaped text · Rust `sort_by_key`, rectangle overlap
 **Read:** `examples/text.rs`, `examples/text_layout.rs`.
 
 **Files:**
-- Create: `crates/tube_core/src/labels.rs` (unit tests inside)
-- Modify: `crates/tube_map/src/network_layer.rs`
+- Create: `crates/tube_core/src/labels.rs` (synthetic tests in `labels/tests.rs`),
+  `crates/tube_core/tests/labels_data.rs`, `crates/tube_map/src/names_layer.rs`,
+  `crates/tube_map/src/names_view.rs`
+- Modify: `crates/tube_core/src/strands/level.rs` (`Capsule::axis`), `crates/tube_core/src/names.rs`
+  (`display_name`), `crates/tube_core/src/paths.rs`, `crates/tube_map/src/map_view.rs`,
+  `crates/tube_map/src/network_layer.rs` (`Theme::label_text`)
 
-**Interfaces (suggested):**
-- Produces: `labels::Candidate { name: String, anchor: ScreenPx, width: f64, height: f64, priority: u32 }`
-  (priority = number of lines through the station); `labels::place_labels(&[Candidate], zoom: f64) -> Vec<usize>`.
+**Interfaces (as built):**
+- Consumes: `Geometry` (capsules, strands), `Network`, `Viewport`.
+- Produces: `LabelSize`, the `LabelSizes` trait (sizes come from the app's shaped widths);
+  `importance` (the spec's "Station names" rule 4, not the number of lines), `order_key`,
+  `hidden_twins`; `place_level(&LevelInput, above, &LabelParams) -> Vec<Placed>` for one whole zoom
+  level; `Placement::compute(&Geometry, &impl LabelSizes, &LabelParams)` for levels 14–17, top-down,
+  and `Placement::at(zoom) -> &[Placed]`. A `Placed` is a box as an offset from its station's
+  centre, so placement never runs on pan or zoom.
 
 - [ ] **Step 1: Write the failing tests:**
 
   | Test | Input | Assert |
   |---|---|---|
-  | `hidden_below_14` | any candidates, zoom 13.9 | `[]` |
+  | `hidden_below_14` | any placement, zoom 13.9 | `Placement::at(13.9)` is empty |
   | `interchange_wins` | two stations 10 px apart, 60 px labels, one an interchange | only the interchange |
   | `far_apart_both_show` | two stations 200 px apart | both |
-  | `stable_order` | equal priorities | ties broken by name, so labels don't flicker between frames |
+  | `stable_order` | equal importance | ties broken by name, so labels don't flicker between frames |
 
-- [ ] **Step 2: Run them.** Run: `cargo test -p tube_core labels` — Expected: FAIL.
-- [ ] **Step 3: Implement** a greedy placer: highest priority first, skip any label overlapping one
-  already placed.
-- [ ] **Step 4: Run them.** Expected: PASS.
-- [ ] **Step 5: Draw names.** Hints: shape each name once per font size and keep the `ShapedLine`s in a
-  map on the view; feed their widths to `place_labels`; paint only the chosen ones.
+  The other tests are in `labels/tests.rs` and `tests/labels_data.rs`. The data tests use a pure
+  width table, so they need no CoreText.
+
+- [ ] **Step 2: Run them.** Run: `cargo test -p tube_core labels && cargo test -p tube_core --test labels_data`
+  — Expected: FAIL. (The name filter `labels` doesn't match the data tests, so run
+  `labels_data` by its file.)
+- [ ] **Step 3: Implement** following the spec's "Station names" rules: candidates beside the
+  capsule, costs, a greedy pass in `order_key` with exact overlap tests over the whole level, and a
+  one-label repair.
+- [ ] **Step 4: Run them.** Run the two commands from Step 2. Expected: PASS.
+- [ ] **Step 5: Draw names.** Hints: shape each name once and keep the `ShapedLine`s in a map on a
+  cached `NamesView` added after the trains canvas; feed their widths to `Placement::compute` on a
+  background thread (it takes about 200 ms in a debug build); paint only `placement.at(zoom)`.
 - [ ] **Step 6: Look.** Run: `cargo run -p tube_map` — Expected: names appear at zoom 14, never
   overlap, and panning doesn't stutter.
 - [ ] **Step 7: Commit.** `git commit -m "feat: station names when zoomed in"`

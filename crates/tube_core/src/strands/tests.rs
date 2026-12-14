@@ -1256,3 +1256,45 @@ fn slots_in_slot_order() {
         [Line::Metropolitan, Line::HammersmithCity, Line::Circle]
     );
 }
+
+// --- M8: the capsule axis that station names are placed along ---
+
+#[test]
+fn capsule_axis_is_main_corridor_normal() {
+    // An east–west line: the axis is the normal of the main corridor, north or south, a unit
+    // vector, and the capsule's ends lie on it.
+    let net = two_lines();
+    let (t, layout) = build(&net);
+    let level = build_level(&t, &layout, 14, &StrandParams::default());
+    let a = net.station(&sid("A")).expect("A");
+    let capsule = level.capsule(&t, a).expect("capsule");
+    assert!(
+        close(capsule.axis.length(), 1.0, 1e-9),
+        "{:?}",
+        capsule.axis
+    );
+    assert!(close(capsule.axis.x, 0.0, 1e-6), "{:?}", capsule.axis);
+    for end in [capsule.from, capsule.to] {
+        assert!(close(end.cross(capsule.axis), 0.0, 1e-9), "{end:?}");
+    }
+}
+
+#[test]
+fn dot_capsule_has_axis() {
+    // One line stops: the capsule is a dot (from == to), but it still has a unit axis.
+    let mut geometry = Geometry::new(two_lines());
+    geometry.set_visible(&[Line::District].into_iter().collect());
+    let net = geometry.network();
+    let (t, layout) = (geometry.topology(), geometry.layout());
+    let level = build_level(t, layout, 15, &StrandParams::default());
+    let capsule = level
+        .capsule(t, net.station(&sid("B")).expect("B"))
+        .expect("capsule");
+    assert_eq!(capsule.from, capsule.to);
+    assert!(
+        close(capsule.axis.length(), 1.0, 1e-9),
+        "{:?}",
+        capsule.axis
+    );
+    assert!(close(capsule.axis.x, 0.0, 1e-6), "{:?}", capsule.axis);
+}

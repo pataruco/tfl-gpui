@@ -2,6 +2,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui::{
     AnyView, App, Bounds, Entity, FocusHandle, KeyBinding, MouseButton, MouseDownEvent,
@@ -14,6 +15,7 @@ use tube_core::{
     group_trains, match_trains, place,
 };
 
+use crate::names_view::NamesView;
 use crate::network_layer::Theme;
 use crate::network_view::NetworkView;
 use crate::{live, overlay, trains_layer};
@@ -87,7 +89,7 @@ pub struct Camera {
 
 /// The root view: the network and live trains drawn through a pannable, zoomable viewport.
 pub struct MapView {
-    geometry: Rc<Geometry>,
+    geometry: Arc<Geometry>,
     names: Rc<NameIndex>,
     live: LiveState,
     trains: Rc<Vec<MovingTrain>>,
@@ -98,6 +100,8 @@ pub struct MapView {
     drag_from: Option<Point<Pixels>>,
     /// Lines and stations, drawn once and reused until the view changes.
     network_view: Entity<NetworkView>,
+    /// Station names, above the trains: drawn once per view change, never per animation frame.
+    names_view: Entity<NamesView>,
     focus_handle: FocusHandle,
     _appearance: Subscription,
     /// The TfL polling loop; dropping it stops polling.
@@ -130,11 +134,15 @@ impl MapView {
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
         let names = NameIndex::new(&network);
-        let geometry = Rc::new(Geometry::new(network));
+        let geometry = Arc::new(Geometry::new(network));
         let camera = Rc::new(Cell::new(Camera::default()));
         let network_view = {
-            let (geometry, camera) = (Rc::clone(&geometry), Rc::clone(&camera));
+            let (geometry, camera) = (Arc::clone(&geometry), Rc::clone(&camera));
             cx.new(|cx| NetworkView::new(geometry, camera, window, cx))
+        };
+        let names_view = {
+            let (geometry, camera) = (Arc::clone(&geometry), Rc::clone(&camera));
+            cx.new(|cx| NamesView::new(geometry, camera, window, cx))
         };
         Self {
             geometry,
@@ -144,6 +152,7 @@ impl MapView {
             visible: window.visibility().is_visible(),
             camera,
             network_view,
+            names_view,
             drag_from: None,
             focus_handle,
             _appearance: appearance,
@@ -294,10 +303,11 @@ impl MapView {
         self.redraw_network(cx);
     }
 
-    /// The viewport changed: the cached lines and stations must be drawn again, and so must
-    /// the trains on top of them.
+    /// The viewport changed: the cached lines, stations and names must be drawn again, and so
+    /// must the trains between them.
     fn redraw_network(&self, cx: &mut Context<Self>) {
         self.network_view.update(cx, |_, cx| cx.notify());
+        self.names_view.update(cx, |_, cx| cx.notify());
         cx.notify();
     }
 }
@@ -306,7 +316,7 @@ impl Render for MapView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::for_window(window);
         let now = Timestamp::now();
-        let geometry = Rc::clone(&self.geometry);
+        let geometry = Arc::clone(&self.geometry);
         let trains = Rc::clone(&self.trains);
         let camera = Rc::clone(&self.camera);
         let status = overlay::status_bar(&self.live, self.trains.len(), now, &theme);
@@ -349,6 +359,13 @@ impl Render for MapView {
                 .absolute()
                 .size_full(),
             )
+            .child(
+                // Names go above trains, but in a cached view: not repainted per frame.
+                div().absolute().size_full().child(
+                    AnyView::from(self.names_view.clone())
+                        .cached(StyleRefinement::default().size_full()),
+                ),
+            )
             .child(status)
     }
 }
@@ -357,7 +374,7 @@ impl Render for MapView {
 /// `camera` so input handlers can use it. Before the first paint, or after a reset, it fits the
 /// whole network; afterwards it keeps centre and zoom and just adopts the new size.
 ///
-/// The network and train layers both call this with the same bounds, so they always agree.
+/// The network, train and name layers all call this with the same bounds, so they always agree.
 pub fn resolve_viewport(
     camera: &Cell<Camera>,
     network: &Network,

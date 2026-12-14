@@ -171,6 +171,12 @@ impl Geometry {
             .get(station)?;
         Some(capsule.to_screen(viewport))
     }
+
+    /// Returns every station's capsule at the whole level of `zoom`, or `None` if no level is
+    /// built.
+    pub(crate) fn capsules_at(&self, zoom: f64) -> Option<&HashMap<StationId, Capsule>> {
+        self.capsules.get(level_index(zoom))
+    }
 }
 
 /// The first whole zoom level strands are built for.
