@@ -173,7 +173,8 @@ tfl-gpui/
 │  │  ├─ src/bin/build_network.rs
 │  │  └─ tests/fixtures/      # real TfL and Overpass JSON captured once
 │  └─ tube_map/               # the GPUI app
-│     └─ src/  main · map_view · network_layer · trains_layer · tile_layer · overlay · panel · live
+│     └─ src/  main · map_view · network_layer · trains_layer · names_layer · tile_layer · overlay ·
+│              panel · live
 ├─ data/network.json          # committed output of build_network
 └─ data/osm/routes.json       # committed OSM snapshot: route track ways + stops
 ```
@@ -364,6 +365,132 @@ the real data with a prototype before they were written in Rust.
     corridors with no visible line are not drawn. Rules 1–7 run once, over all lines.
 16. **Drawing.** Stroke each (corridor, line) strand once, with round joins, all of one line's
     strands in one path: halos first, then colours. Capsules go on top.
+
+### Station names
+Placed by `tube_core::labels`, drawn by the app's names layer. The rules were measured on the real
+data with a prototype before they were written in Rust. You chose one name per same-name pair, a
+light hold (HOLD = 6) and the repair step.
+
+0. **Units.** Screen px, y down. A level z is a whole zoom level, 14 to 17. Inside it the map scales
+   by s = 2^(zoom − z), from 1 to S_MAX = 2^0.999.
+   - A label is a box stored as an offset from its station's centre. The offset does not scale; the
+     centre does. At scale s, the box is at `centre_z · s + offset`.
+   - Capsule ends follow the same rule: they are pixel offsets (strands rule 14).
+1. **When.** Names are drawn only at zoom ≥ 14. A zoom of 13.9 draws none. A zoom uses the placement
+   of level `zoom_level(zoom)`, which is floor(zoom) clamped to 17.
+2. **Text and box.**
+   - The font is the system UI font (`.SystemUIFont`), regular, FONT = 11 px.
+   - GPUI shapes each name once. PAD = 2 px.
+   - The box is `shaped width + 2·PAD` wide and `FONT·1.25 + 2·PAD` high (17.75 px).
+   - Placement uses the box, padding included.
+3. **Display name.** Start from the station's TfL name.
+   - Drop a trailing `-Underground`.
+   - If the name ends in `)` and contains ` (`, drop the bracketed part when it only names a line.
+     That means it ends in ` Line`, or is one of Bakerloo, Central, Circle, District, Jubilee,
+     Northern, Piccadilly, Victoria, Metropolitan, H&C, Dist&Picc, Line.
+   - Real qualifiers stay: "Kensington (Olympia)".
+   - Six names change on today's data: Edgware Road ×2, Hammersmith ×2, Paddington (H&C
+     Line)-Underground, Shepherd's Bush (Central).
+4. **Importance.** Count:
+   - 10 for each line;
+   - +10 if the station has 2 or more lines (an interchange);
+   - +6 for a rail hub: Paddington, Marylebone, Euston, King's Cross St. Pancras, Liverpool Street,
+     London Bridge, Waterloo, Victoria, Charing Cross, Cannon Street, Stratford;
+   - +4 for a junction: some line has 3 or more distinct neighbours here;
+   - +3 for a terminus: some line has exactly 1 neighbour here.
+
+   `order_key` = (−importance, display name, station id). Sort ascending; the first is placed
+   first. Names compare as Rust `String`s.
+5. **Same name.** Stations that share a display name and are less than DUP_M = 500 m apart get one
+   name, at every level. The name goes on the first in `order_key`. Today this hides 940GZZLUERB
+   (Edgware Road, Bakerloo), 940GZZLUHSD (Hammersmith, District/Piccadilly) and 940GZZLUPAH
+   (Paddington, Circle/H&C). Their capsules still block other names.
+6. **Capsule axis.** Each station has a unit axis n: the main corridor's normal from strands rule 14,
+   the same one its capsule runs along. A dot has an axis too.
+   - Sector k in 0..7 means the angle 45k° counter-clockwise from east, with y up: 0 E, 1 NE, 2 N,
+     3 NW, 4 W, 5 SW, 6 S, 7 SE.
+   - kn = sector(n), rounded to the nearest 45°. The sign of n does not matter (rule 9).
+7. **Candidates.** Constants: R = 3.25 (capsule outer radius), GAP = 1.5, q = (R + GAP)/√2. d0 and d1
+   are the capsule ends as offsets; they are equal for a dot. w × h is the box. For each sector k:
+   - **E:** x0 = max(d.x) + R + GAP. Centre the box vertically on the end with the larger x. If the
+     two ends' x differ by less than 1 px, use their midpoint. **W** is the mirror: x1 = min(d.x) − R
+     − GAP, on the end with the smaller x.
+   - **N:** y1 = min(d.y) − R − GAP. Centre the box horizontally on the end with the smaller y. If
+     the ends' y differ by less than 1 px, use the midpoint. **S** is the mirror.
+   - **Corners:** take the end P that maximises dot(P, dir_k). On a tie, take d0. The box's inner
+     corner is at P + (±q, ±q), and the box extends away from P.
+   - **Push.** Try each sector with push 0, 2 and 4 px, in that order: along the axis for E, W, N
+     and S, and by push/√2 on both axes for corners. Stop at the first push that passes rule 8 and
+     has zero ink.
+8. **Hard test: other capsules** (exact over [1, S_MAX]).
+   - Put an oriented box round each other capsule. Its centre is the midpoint of the ends. Its axis
+     is u = unit(d1 − d0), or (1, 0) for a dot. Half-sizes: |d1 − d0|/2 + R + CLEAR and R + CLEAR,
+     with CLEAR = 0.5.
+   - Test the axes x, y, u and v = (−u.y, u.x). On axis m, the gap is a + b·s, where
+     b = m·(c_station − c_other) and a = m·(box centre offset − capsule box centre offset).
+   - They overlap on m when |a + b·s| < m-half(label) + m-half(capsule box) − 1e-6. Intersect the
+     four s-intervals with [1, S_MAX]. If the result is not empty, reject the candidate.
+   - The test is conservative at the capsule box's corners, by at most 1.55 px.
+9. **Cost of a candidate.** Add:
+   - **Direction:** DIR_PEN[steps] with DIR_PEN = [0, 8, 30]. steps is the sector distance from k
+     to the nearer of kn and kn + 4, so it is 0, 1 or 2.
+   - **Ink:** strand centreline length inside the box grown by 2.5 px, averaged over
+     s ∈ {1, √2, S_MAX}. Strands of lines that do not serve the station count ×1.5.
+   - **Near capsules (s = 1):** for each other capsule at distance d from the box (segment distance
+     − R): + 3·(8 − d) if d < 8, and + 25 more if d < GAP + push + 0.5.
+   - **Ambiguity:** + 100 if, at s = 1 or s = S_MAX, the box centre is nearer another capsule's
+     segment than its own.
+   - **Push:** + 1·push.
+   - **Hold:** + HOLD = 6 if the station was named at z + 1 in a different (sector, push).
+
+   Round each cost to 6 decimals. Sort the candidates by (cost, k, push).
+10. **Consistency** (3 sweeps over stations in `order_key`).
+    - Each station has a preferred candidate, at first the cheapest.
+    - Among candidates with cost ≤ cheapest + 4, pick the one that maximises agree. agree is the
+      sum, over line neighbours b sorted by id, of side(a→b, this box) × side(a→b, b's preferred
+      box).
+    - side is the sign of cross(b − a, box centre − that box's station). It is 0 when the cross
+      product is tiny.
+    - Ties go to lower cost, then lower index.
+11. **Hard test: labels** (exact over [1, S_MAX]).
+    - Per axis, the two conditions start₁(s) < end₂(s) − 1e-6 and start₂(s) < end₁(s) − 1e-6 are
+      each linear in s.
+    - Their intersection with [1, S_MAX] is one interval. If it is not empty, the labels collide.
+    - Labels that only touch do not collide.
+    - Checking only s = 1, or both ends of the level, is not enough: two labels in the opposite
+      order to their stations can be clear at both ends and meet in between.
+12. **Greedy.** Go through stations in `order_key`. Try the preferred candidate, then the rest in
+    sorted order. Take the first that collides with no placed label. If none fits, the station has
+    no name at this level.
+13. **Repair.**
+    - For each station that got no name, in `order_key`, walk its candidates in order.
+    - When exactly one placed label blocks a candidate, try moving that label to one of its own
+      other candidates, in order. The new spot must be free of the new box and of every other label.
+    - If a move works, place both and stop. Today this keeps Warren Street named at zoom 14.
+14. **Levels and monotonicity.**
+    - Place level 17 first over every station, then 16, 15 and 14.
+    - Level z may only name stations that z + 1 named. So a name never disappears when you zoom in.
+    - Each level is placed once, at s = 1, with the hard tests exact over the whole level (rules 8
+      and 11).
+    - Placement never reads the viewport, so panning cannot change it. Fractional zoom only moves
+      the station centres.
+    - Place again only when label sizes or visible lines change.
+15. **Pruning.** Centres only move apart as s grows.
+    - Let E be the largest distance from a station centre to any edge of its candidate boxes.
+    - Two stations whose centres at s = 1 differ by more than E_a + E_b on x or on y can never
+      collide.
+    - Work E out from the widest shaped label, not as a constant, so larger fonts stay safe.
+16. **Drawing.**
+    - Names go above trains, in a cached view of their own, so animation frames do not repaint
+      them.
+    - Shape each name once, with the text colour baked in. Shape again only on a light or dark
+      change.
+    - Placing takes about 200 ms in a debug build and 20 ms in release. It runs on a background
+      thread, and no names are drawn until it is done.
+    - For each placed label: screen box = `viewport.to_screen(station) + offset`.
+    - Fill the box with the map background at 85 % opacity, corner radius 2. Then paint the text at
+      (x0 + PAD, y0 + PAD), with line height FONT·1.25.
+    - Skip labels whose box lies outside the canvas. A label at the edge is clipped, not moved.
 
 ## Milestones
 

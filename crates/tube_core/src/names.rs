@@ -30,6 +30,41 @@ pub fn normalise(name: &str) -> String {
     cleaned.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// Bracketed qualifiers that only name a line, besides any ending in " Line" (M8 rule 3).
+const LINE_QUALIFIERS: &[&str] = &[
+    "Line",
+    "Bakerloo",
+    "Central",
+    "Circle",
+    "District",
+    "Jubilee",
+    "Northern",
+    "Piccadilly",
+    "Victoria",
+    "Metropolitan",
+    "H&C",
+    "Dist&Picc",
+];
+
+/// Returns the name drawn on the map for a station's TfL name (M8 rule 3).
+///
+/// Drops a trailing `-Underground` and a bracketed qualifier that only names a line, but keeps a
+/// real qualifier: `"Paddington (H&C Line)-Underground"` → `"Paddington"`, while
+/// `"Kensington (Olympia)"` stays as it is. Unlike [`NameIndex`]'s matching, this keeps case
+/// and punctuation.
+#[must_use]
+pub fn display_name(name: &str) -> String {
+    let name = name.trim();
+    let name = name.strip_suffix("-Underground").unwrap_or(name);
+    if let Some(i) = name.find(" (")
+        && let Some(qualifier) = name.strip_suffix(')').and_then(|n| n.get(i + 2..))
+        && (qualifier.ends_with(" Line") || LINE_QUALIFIERS.contains(&qualifier))
+    {
+        return name[..i].trim().to_owned();
+    }
+    name.trim().to_owned()
+}
+
 /// Removes a bracketed qualifier: "Hammersmith (H&C Line)" → "Hammersmith".
 fn without_qualifier(name: &str) -> &str {
     name.find(" (").map_or(name, |i| &name[..i])
@@ -103,4 +138,28 @@ fn pick(candidates: &[(StationId, Vec<Line>)], line: Line) -> Option<StationId> 
         .find(|(_, lines)| lines.contains(&line))
         .or_else(|| (candidates.len() == 1).then(|| &candidates[0]))
         .map(|(id, _)| id.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::display_name;
+
+    #[test]
+    fn display_names() {
+        // M8 rule 3: the six names that change on today's data, and a real qualifier that stays.
+        let cases = [
+            ("Edgware Road (Bakerloo)", "Edgware Road"),
+            ("Edgware Road (Circle Line)", "Edgware Road"),
+            ("Hammersmith (H&C Line)", "Hammersmith"),
+            ("Hammersmith (Dist&Picc Line)", "Hammersmith"),
+            ("Paddington (H&C Line)-Underground", "Paddington"),
+            ("Shepherd's Bush (Central)", "Shepherd's Bush"),
+            ("Kensington (Olympia)", "Kensington (Olympia)"),
+            ("King's Cross St. Pancras", "King's Cross St. Pancras"),
+            ("Bank", "Bank"),
+        ];
+        for (tfl, want) in cases {
+            assert_eq!(display_name(tfl), want, "{tfl}");
+        }
+    }
 }

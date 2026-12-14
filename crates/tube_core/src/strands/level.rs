@@ -51,6 +51,9 @@ pub struct Capsule {
     pub to: Vec2,
     /// Every stopping strand end the capsule spans, in pixels from `centre`.
     pub ends: Vec<Vec2>,
+    /// The unit normal of the main corridor at the station, along which `from` and `to` lie.
+    /// A dot (`from == to`) has one too, so station names can be placed beside it (M8 rule 6).
+    pub axis: Vec2,
 }
 
 impl Capsule {
@@ -421,6 +424,7 @@ impl StrandLevel {
             from: normal * low,
             to: normal * high,
             ends: ends.into_iter().map(|(_, e)| e).collect(),
+            axis: normal,
         })
     }
 }

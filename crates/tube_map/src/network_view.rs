@@ -10,6 +10,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui::{Subscription, Window, canvas, div, prelude::*};
 use tube_core::Geometry;
@@ -19,7 +20,7 @@ use crate::network_layer::{self, Theme};
 
 /// Lines and stations, drawn through the shared camera.
 pub struct NetworkView {
-    geometry: Rc<Geometry>,
+    geometry: Arc<Geometry>,
     camera: Rc<Cell<Camera>>,
     _appearance: Subscription,
 }
@@ -35,7 +36,7 @@ impl std::fmt::Debug for NetworkView {
 impl NetworkView {
     /// Creates the view; it redraws itself when macOS switches between light and dark mode.
     pub fn new(
-        geometry: Rc<Geometry>,
+        geometry: Arc<Geometry>,
         camera: Rc<Cell<Camera>>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -52,7 +53,7 @@ impl NetworkView {
 impl Render for NetworkView {
     fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::for_window(window);
-        let geometry = Rc::clone(&self.geometry);
+        let geometry = Arc::clone(&self.geometry);
         let camera = Rc::clone(&self.camera);
         div().size_full().child(
             canvas(

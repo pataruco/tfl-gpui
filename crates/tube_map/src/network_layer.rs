@@ -46,6 +46,8 @@ pub struct Theme {
     pub status_background: Hsla,
     /// Status bar text.
     pub status_text: Hsla,
+    /// Station names. Their box uses `background`, so this contrasts with it.
+    pub label_text: Hsla,
 }
 
 impl Theme {
@@ -69,6 +71,7 @@ impl Theme {
             train_border: rgb(0x001A_1A1A).into(),
             status_background: rgb(0x00FF_FFFF).into(),
             status_text: rgb(0x0040_4040).into(),
+            label_text: rgb(0x001A_1A1A).into(),
         }
     }
 
@@ -83,6 +86,7 @@ impl Theme {
             train_border: rgb(0x00FF_FFFF).into(),
             status_background: rgb(0x002B_2D31).into(),
             status_text: rgb(0x00C8_C8C8).into(),
+            label_text: rgb(0x00E6_E6E6).into(),
         }
     }
 }
