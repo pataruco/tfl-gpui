@@ -333,7 +333,8 @@ fn print_osm_changes(old: &OsmSnapshot, new: &OsmSnapshot) {
 }
 
 /// Prints per-line counts, then every edge worth a look: straight fallbacks, curves taken from a
-/// route that doesn't stop at both stations, terminus snaps, long detours and sharp end bends.
+/// route that doesn't stop at both stations, terminus snaps, long detours, sharp end bends and
+/// curves borrowed from another line.
 fn print_report(network: &Network, reports: &[EdgeReport]) {
     let name = |id: &StationId| {
         network
@@ -392,6 +393,9 @@ fn print_report(network: &Network, reports: &[EdgeReport]) {
                 }
                 if curve.end_turn_deg > SHARP_TURN_DEG {
                     flags.push(format!("end bent {:.0}°", curve.end_turn_deg));
+                }
+                if let Some(line) = curve.borrowed_from {
+                    flags.push(format!("borrowed from {line}"));
                 }
                 if !flags.is_empty() {
                     notes.push(format!(

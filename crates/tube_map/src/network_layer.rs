@@ -1,4 +1,9 @@
 //! Paints the Tube network (lines and stations) into a canvas.
+//!
+//! Lines that share track are drawn side by side as strands, and each station is a capsule
+//! spanning the strands of the lines that stop there (M7).
+
+use std::collections::BTreeMap;
 
 use gpui::{
     Bounds, Hsla, LineCap, LineJoin, PathBuilder, PathStyle, Pixels, Point, StrokeOptions, Window,
@@ -14,11 +19,15 @@ const LINE_WIDTH: f32 = 3.0;
 /// line (black) visible on a dark background and separates lines where they cross.
 const CASING_WIDTH: f32 = 1.0;
 
-/// Diameter of a station dot, a little bigger than a line so it reads as a stop.
-const STATION_DIAMETER: f32 = 5.0;
+/// Width of a station capsule's dark outline stroke (rule 14).
+const CAPSULE_OUTER: f32 = 6.5;
 
-/// Outline width of a station dot.
-const STATION_BORDER: f32 = 1.0;
+/// Width of the white stroke drawn on top of the outline (rule 14).
+const CAPSULE_INNER: f32 = 4.0;
+
+/// Capsules shorter than this, in pixels, are drawn as round dots: a stroke with no length
+/// draws nothing.
+const DOT_LENGTH: f64 = 0.01;
 
 /// Colours that depend on light or dark mode.
 #[derive(Debug, Clone, Copy)]
@@ -27,9 +36,9 @@ pub struct Theme {
     pub background: Hsla,
     /// Halo under each line.
     pub casing: Hsla,
-    /// Station dot fill.
+    /// Station capsule fill, drawn on top of its outline.
     pub station_fill: Hsla,
-    /// Station dot outline.
+    /// Station capsule outline.
     pub station_border: Hsla,
     /// Outline of a train dot: contrasts with the background so dots on dark lines show.
     pub train_border: Hsla,
@@ -78,7 +87,7 @@ impl Theme {
     }
 }
 
-/// Paints every line, then every station, for `viewport` inside `bounds`.
+/// Paints every line's strands, then every station's capsule, for `viewport` inside `bounds`.
 pub fn paint(
     geometry: &Geometry,
     viewport: &Viewport,
@@ -87,43 +96,65 @@ pub fn paint(
     window: &mut Window,
 ) {
     let origin = bounds.origin;
-    let network = geometry.network();
+
+    // Each (corridor, line) strand once, grouped by line: GPUI tessellates every path on the
+    // CPU each frame, so one path per line is much cheaper than one per strand.
+    let mut by_line: BTreeMap<Line, Vec<Vec<ScreenPx>>> = BTreeMap::new();
+    for (line, strand) in geometry.strands(viewport) {
+        by_line.entry(line).or_default().push(strand);
+    }
 
     // Halos first, then all the coloured lines, so no halo is drawn on top of a line.
-    for line in Line::ALL {
-        let width = LINE_WIDTH + 2.0 * CASING_WIDTH;
-        if let Some(path) = line_path(geometry, line, viewport, origin, width) {
+    for strands in by_line.values() {
+        if let Some(path) = stroke(strands, origin, LINE_WIDTH + 2.0 * CASING_WIDTH) {
             window.paint_path(path, theme.casing);
         }
     }
-    for line in Line::ALL {
-        if let Some(path) = line_path(geometry, line, viewport, origin, LINE_WIDTH) {
+    for (line, strands) in &by_line {
+        if let Some(path) = stroke(strands, origin, LINE_WIDTH) {
             window.paint_path(path, rgb(line.colour()));
         }
     }
 
-    let diameter = px(STATION_DIAMETER);
-    for station in network.stations() {
-        let centre = to_point(origin, viewport.to_screen(station.pos));
-        window.paint_quad(
-            fill(
-                Bounds::centered_at(centre, size(diameter, diameter)),
-                theme.station_fill,
-            )
-            .corner_radii(diameter / 2.0)
-            .border_widths(px(STATION_BORDER))
-            .border_color(theme.station_border),
-        );
+    // Capsules on top: every dark outline, then every white fill, so a neighbouring station's
+    // outline never covers a fill.
+    let mut capsules = Vec::new();
+    let mut dots = Vec::new();
+    for station in geometry.network().stations() {
+        let Some((from, to)) = geometry.capsule(&station.id, viewport) else {
+            continue;
+        };
+        if (to.x - from.x).hypot(to.y - from.y) < DOT_LENGTH {
+            dots.push(to_point(origin, from));
+        } else {
+            capsules.push([from, to]);
+        }
+    }
+    for (width, colour) in [
+        (CAPSULE_OUTER, theme.station_border),
+        (CAPSULE_INNER, theme.station_fill),
+    ] {
+        if let Some(path) = stroke(&capsules, origin, width) {
+            window.paint_path(path, colour);
+        }
+        let diameter = px(width);
+        for &centre in &dots {
+            window.paint_quad(
+                fill(
+                    Bounds::centered_at(centre, size(diameter, diameter)),
+                    colour,
+                )
+                .corner_radii(diameter / 2.0),
+            );
+        }
     }
 }
 
-/// Builds one stroked path holding every edge of `line`: GPUI does CPU work per path each
-/// frame, so 11 long paths are much cheaper than ~380 short ones. Each edge uses its copy
-/// simplified for the current zoom, so a zoomed-out map doesn't stroke thousands of hidden points.
-fn line_path(
-    geometry: &Geometry,
-    line: Line,
-    viewport: &Viewport,
+/// Builds one stroked path holding every polyline in `polylines` (map pixels, placed inside the
+/// canvas at `origin`), with round joins and caps. Polylines with fewer than two points draw
+/// nothing. Returns `None` if there's nothing to stroke.
+fn stroke<P: AsRef<[ScreenPx]>>(
+    polylines: &[P],
     origin: Point<Pixels>,
     width: f32,
 ) -> Option<gpui::Path> {
@@ -135,16 +166,17 @@ fn line_path(
     };
     let mut builder = PathBuilder::stroke(px(width)).with_style(PathStyle::Stroke(options));
     let mut any = false;
-    let edges = geometry.network().edges().iter().enumerate();
-    for (index, _) in edges.filter(|(_, edge)| edge.line == line) {
-        let mut points = geometry
-            .edge_path(index, viewport.zoom)
-            .iter()
-            .map(|ll| to_point(origin, viewport.to_screen(*ll)));
-        let Some(first) = points.next() else { continue };
-        builder.move_to(first);
-        for p in points {
-            builder.line_to(p);
+    for polyline in polylines {
+        let polyline = polyline.as_ref();
+        let Some((&first, rest)) = polyline.split_first() else {
+            continue;
+        };
+        if rest.is_empty() {
+            continue;
+        }
+        builder.move_to(to_point(origin, first));
+        for &p in rest {
+            builder.line_to(to_point(origin, p));
         }
         any = true;
     }

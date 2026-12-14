@@ -57,10 +57,22 @@ fn stop(pos: LatLon) -> OsmStop {
 
 /// Adds a Victoria route made of one way through `track`, stopping at `stops`.
 fn add_route(osm: &mut OsmSnapshot, id: u64, name: &str, track: Vec<LatLon>, stops: Vec<LatLon>) {
+    add_line_route(osm, Line::Victoria, id, name, track, stops);
+}
+
+/// Adds a route of `line` made of one way through `track`, stopping at `stops`.
+fn add_line_route(
+    osm: &mut OsmSnapshot,
+    line: Line,
+    id: u64,
+    name: &str,
+    track: Vec<LatLon>,
+    stops: Vec<LatLon>,
+) {
     let route = OsmRoute {
         id,
         version: 1,
-        line: Line::Victoria,
+        line,
         name: name.to_owned(),
         ways: vec![id * 10],
         stops: stops.into_iter().map(stop).collect(),
@@ -411,7 +423,7 @@ fn an_edge_shorter_than_its_snapping_stays_straight() {
         1,
         "beside",
         track,
-        vec![at(0.0, 0.0), at(150.0, 0.0)],
+        vec![at(0.0, 120.0), at(150.0, 120.0)],
     );
     let (_, outcome) = only_outcome(&network, &osm);
     assert!(
@@ -434,6 +446,120 @@ fn curving_twice_gives_the_same_network() {
     let (once, _) = curve_network(&network, &osm);
     let (twice, _) = curve_network(&once, &osm);
     assert_eq!(once.edges(), twice.edges());
+}
+
+// --- Which routes an edge's curve comes from ---
+
+/// Stations A at the origin and B 1 km east, on `lines`, with one edge of `line` between them.
+fn east_west_on(line: Line, lines: &[Line]) -> Network {
+    let station = |id: &str, pos| Station {
+        id: StationId::new(id),
+        name: id.to_owned(),
+        pos,
+        lines: lines.to_vec(),
+    };
+    let stations = vec![station("A", at(0.0, 0.0)), station("B", at(1000.0, 0.0))];
+    let edges = vec![Edge {
+        line,
+        a: StationId::new("A"),
+        b: StationId::new("B"),
+        path: vec![at(0.0, 0.0), at(1000.0, 0.0)],
+    }];
+    Network::new(stations, edges)
+}
+
+/// A straight track `north` metres north of A–B, running past both ends.
+fn track_at(north: f64) -> Vec<LatLon> {
+    vec![at(-200.0, north), at(1200.0, north)]
+}
+
+fn relation_of(outcome: &Outcome) -> Option<u64> {
+    match outcome {
+        Outcome::Curved(curve) => Some(curve.relation),
+        Outcome::Straight(_) => None,
+    }
+}
+
+#[test]
+fn prefers_routes_running_from_the_lower_station_id_to_the_higher() {
+    // The two directions' tracks run apart; both lines sharing them must pick the same one.
+    let network = east_west_on(Line::Victoria, &[Line::Victoria]);
+    let mut osm = OsmSnapshot::default();
+    add_route(
+        &mut osm,
+        1,
+        "B → A",
+        track_at(20.0),
+        vec![at(1000.0, 20.0), at(0.0, 20.0)],
+    );
+    add_route(
+        &mut osm,
+        2,
+        "A → B",
+        track_at(-20.0),
+        vec![at(0.0, -20.0), at(1000.0, -20.0)],
+    );
+    let (_, outcome) = only_outcome(&network, &osm);
+    assert_eq!(relation_of(&outcome), Some(2), "{outcome:?}");
+}
+
+#[test]
+fn a_route_whose_own_stop_is_off_its_track_is_not_used() {
+    // Route 1 runs the preferred way, but its stop at B lies 300 m from its track: a way is
+    // missing from the relation, so its track there is some other line's.
+    let network = east_west_on(Line::Victoria, &[Line::Victoria]);
+    let mut osm = OsmSnapshot::default();
+    add_route(
+        &mut osm,
+        1,
+        "A → B",
+        track_at(20.0),
+        vec![at(0.0, 20.0), at(1000.0, 300.0)],
+    );
+    add_route(
+        &mut osm,
+        2,
+        "B → A",
+        track_at(-20.0),
+        vec![at(1000.0, -20.0), at(0.0, -20.0)],
+    );
+    let (_, outcome) = only_outcome(&network, &osm);
+    assert_eq!(relation_of(&outcome), Some(2), "{outcome:?}");
+}
+
+#[test]
+fn borrows_a_route_from_a_line_sharing_the_track() {
+    let network = east_west_on(Line::Circle, &[Line::Circle, Line::District]);
+    let mut osm = OsmSnapshot::default();
+    let broken = vec![at(0.0, 20.0), at(1000.0, 300.0)];
+    add_line_route(&mut osm, Line::Circle, 1, "A → B", track_at(20.0), broken);
+    let good = vec![at(0.0, -20.0), at(1000.0, -20.0)];
+    add_line_route(&mut osm, Line::District, 2, "A → B", track_at(-20.0), good);
+    let (_, reports) = curve_network(&network, &osm);
+    let circle = reports
+        .iter()
+        .find(|r| r.line == Line::Circle)
+        .expect("a Circle edge");
+    let Outcome::Curved(curve) = &circle.outcome else {
+        panic!("{:?}", circle.outcome);
+    };
+    assert_eq!(
+        (curve.relation, curve.borrowed_from),
+        (2, Some(Line::District))
+    );
+}
+
+#[test]
+fn does_not_borrow_from_a_line_on_other_track() {
+    let network = east_west_on(Line::Victoria, &[Line::Victoria, Line::Bakerloo]);
+    let mut osm = OsmSnapshot::default();
+    let stops = vec![at(0.0, -20.0), at(1000.0, -20.0)];
+    add_line_route(&mut osm, Line::Bakerloo, 2, "A → B", track_at(-20.0), stops);
+    let (_, outcome) = only_outcome(&network, &osm);
+    assert!(
+        matches!(outcome, Outcome::Straight(Fallback::NoTrack)),
+        "{outcome:?}"
+    );
 }
 
 // --- OSM parsing and the snapshot ---
@@ -516,13 +642,26 @@ fn zoomed_out_paths_are_simpler_but_keep_their_ends() {
     edge.path.clone_from(&path);
     let geometry = Geometry::new(Network::new(stations, vec![edge]));
 
-    let far = geometry.edge_path(0, 10.0);
-    let near = geometry.edge_path(0, 17.0);
+    // Since M7 the simplified copies are the strands, reached through `screen_path`.
+    let (a, b) = (StationId::new("A"), StationId::new("B"));
+    let at_zoom = |zoom: f64| {
+        let viewport = Viewport {
+            center: ORIGIN,
+            zoom,
+            width: 800.0,
+            height: 600.0,
+        };
+        let drawn = geometry.screen_path(Line::Victoria, &a, &b, &viewport);
+        let ends = (viewport.to_screen(path[0]), viewport.to_screen(path[200]));
+        (drawn, ends)
+    };
+    let (far, far_ends) = at_zoom(10.0);
+    let (near, near_ends) = at_zoom(17.0);
     assert!(far.len() < near.len(), "{} vs {}", far.len(), near.len());
     assert_eq!(far.len(), 2, "1 m wobbles vanish at zoom 10");
-    for simplified in [far, near] {
-        assert_eq!(simplified.first(), Some(&path[0]));
-        assert_eq!(simplified.last(), Some(&path[200]));
+    for (simplified, (first, last)) in [(far, far_ends), (near, near_ends)] {
+        assert_eq!(simplified.first(), Some(&first));
+        assert_eq!(simplified.last(), Some(&last));
     }
 }
 

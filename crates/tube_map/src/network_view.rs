@@ -3,6 +3,10 @@
 //! `MapView` embeds it with `.cached(…)`, so GPUI replays its last drawing frame after frame
 //! while only the trains move. It's redrawn only when it's notified (pan, zoom, reset, light or
 //! dark mode) or when its size changes.
+//!
+//! The strands and capsules it draws depend on the whole zoom level and on the visible lines.
+//! Every viewport change notifies this view, so crossing a whole zoom level always redraws it;
+//! whatever changes the visible lines (M10) must notify it too.
 
 use std::cell::Cell;
 use std::rc::Rc;

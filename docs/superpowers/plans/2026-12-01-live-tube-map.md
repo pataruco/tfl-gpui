@@ -541,30 +541,32 @@ vector maths, solving a 2×2 system, walking runs through a graph.
 **Read:** the spec's "Side-by-side strands"; LOOM (Bast & Brosi) only if the crossing problem tempts you.
 
 **Files:**
-- Create: `crates/tube_core/src/strands.rs`, `crates/tube_core/tests/strands.rs`
+- Create: `crates/tube_core/src/strands/` (a module folder; synthetic tests in `strands/tests.rs`),
+  `crates/tube_core/tests/strands_data.rs`
 - Modify: `crates/tube_core/src/paths.rs`, `crates/tube_map/src/network_layer.rs`
 
-**Interfaces (suggested):**
-- Consumes: `Network`, `Geometry`, `Viewport`.
-- Produces: `strands::Vec2 { x: f64, y: f64 }` with `dot`, `perp` (left normal on screen, y down:
-  `(y, -x)`), `normalize`; `strands::miter(n_in: Vec2, n_out: Vec2, d: f64, max_ratio: f64) -> Vec2`;
-  `Strands::build(&Network, visible: &BTreeSet<Line>, spacing_px: f64) -> Strands`;
-  `Strands::slot(&self, Line, &StationId, &StationId) -> Option<f64>` (signed px, left of a → b);
-  `Strands::capsule(&self, &StationId, &Viewport) -> (ScreenPx, ScreenPx)`;
-  `Geometry::set_strands(&mut self, Strands)`.
+**Interfaces (as built):**
+- Consumes: `Network`, `Viewport`, `Line::shares_track_with`.
+- Produces: `strands::Vec2 { x: f64, y: f64 }` with `dot`, `perp_left` (left normal on screen,
+  y down: `(y, -x)`), `normalize`; `strands::offset::miter`, `offset_polyline`, `unfold`;
+  `strands::SLOT_ORDER`; `Topology::build(&Network, &StrandParams)` (corridors and routes, once);
+  `Layout::new(&Topology, visible: &BTreeSet<Line>, &StrandParams)` (directions and slots);
+  `build_level(&Topology, &Layout, level: u8, &StrandParams) -> StrandLevel` (one per whole zoom).
+  `Geometry::new` builds them all; `Geometry::set_visible(&BTreeSet<Line>)`,
+  `Geometry::strands(&Viewport)` and `Geometry::capsule(&StationId, &Viewport)` serve the app.
 
 - [ ] **Step 1: Write the failing tests** (screen y points down):
 
   | Test | Input | Assert |
   |---|---|---|
   | `single_line_no_offset` | one line on a segment | offset (0, 0) |
-  | `two_lines_east_west` | two lines on an east–west segment, spacing 5 px | offsets (0, −2.5) and (0, +2.5) |
+  | `two_lines_east_west` | two lines on an east–west segment, spacing 4 px | offsets (0, +2) for the first in slot order and (0, −2) |
   | `miter_east_to_south` | offset d to the left, turning from east to south | (d, −d), length d·√2 |
   | `zoom_independent` | same network, `screen_path` at zoom 11 and zoom 15 | identical pixel offsets from the centre line |
   | `hiding_rebalances` | one of two lines on a segment hidden | the other's offset is (0, 0) |
   | `side_kept_along_run` | three segments carrying {Circle, District}, stored in mixed directions | Circle stays on the same side along the run |
 
-- [ ] **Step 2: Run them.** Run: `cargo test -p tube_core --test strands` — Expected: FAIL.
+- [ ] **Step 2: Run them.** Run: `cargo test -p tube_core strands` — Expected: FAIL.
 - [ ] **Step 3: Implement** following the spec's "Side-by-side strands" rules.
 - [ ] **Step 4: Run them.** Expected: PASS.
 - [ ] **Step 5: Draw strands and capsules.** Hints: `screen_path` now returns each line's own strand;

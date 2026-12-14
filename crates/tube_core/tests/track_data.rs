@@ -196,3 +196,81 @@ fn charing_cross_to_embankment_is_too_short_to_curve() {
         "{result:?}"
     );
 }
+
+/// For each pair of lines sharing track (see [`Line::shares_track_with`]) between the same two
+/// stations: the two lines, the station names, and how far apart their curves run at worst.
+fn shared_curve_gaps() -> Vec<(Line, Line, String, String, f64)> {
+    let network = &DATA.network;
+    let name = |id: &StationId| {
+        network
+            .station(id)
+            .map_or_else(String::new, |s| s.name.clone())
+    };
+    let edges = network.edges();
+    edges
+        .iter()
+        .enumerate()
+        .flat_map(|(i, e)| edges[i + 1..].iter().map(move |f| (e, f)))
+        .filter(|(e, f)| {
+            let same_pair = (e.a == f.a && e.b == f.b) || (e.a == f.b && e.b == f.a);
+            same_pair && e.line.shares_track_with(f.line)
+        })
+        .map(|(e, f)| {
+            let other = Track::new(f.path.clone());
+            let worst = e
+                .path
+                .iter()
+                .filter_map(|p| other.nearest(*p))
+                .map(|s| s.distance_m)
+                .fold(0.0, f64::max);
+            (e.line, f.line, name(&e.a), name(&e.b), worst)
+        })
+        .collect()
+}
+
+/// `true` if `(a, b)` is `(x, y)` in either order.
+fn is_pair<T: PartialEq + Copy>(a: T, b: T, x: T, y: T) -> bool {
+    (a == x && b == y) || (a == y && b == x)
+}
+
+#[test]
+fn circle_and_district_share_their_curve_from_edgware_road_to_paddington() {
+    // The Circle's OSM routes miss the ways past Praed Street, so their cut ran along the H&C
+    // alignment; the Circle now borrows the District's route there.
+    let gap = shared_curve_gaps()
+        .into_iter()
+        .find(|(l, m, a, b, _)| {
+            is_pair(*l, *m, Line::Circle, Line::District)
+                && is_pair(
+                    a.as_str(),
+                    b.as_str(),
+                    "Edgware Road (Circle Line)",
+                    "Paddington",
+                )
+        })
+        .expect("Circle and District both run Edgware Road – Paddington");
+    assert!(gap.4 < 1.0, "{gap:?}");
+}
+
+#[test]
+fn lines_sharing_track_run_close_enough_to_be_drawn_side_by_side() {
+    // M7 bundles curves within its 30 m tolerance. The one known wider gap is real: Metropolitan
+    // trains run into their own platforms at Baker Street, apart from the Circle and H&C.
+    let apart: Vec<String> = shared_curve_gaps()
+        .into_iter()
+        .filter(|(_, _, a, b, worst)| {
+            *worst > BUNDLE_TOL_M
+                && !is_pair(
+                    a.as_str(),
+                    b.as_str(),
+                    "Great Portland Street",
+                    "Baker Street",
+                )
+        })
+        .map(|(l, m, a, b, worst)| format!("{l} / {m} {a} – {b}: {worst:.0} m"))
+        .collect();
+    assert!(apart.is_empty(), "curves apart:\n{}", apart.join("\n"));
+}
+
+/// How far apart M7 lets two curves run and still draws them side by side as one corridor.
+const BUNDLE_TOL_M: f64 = 30.0;
