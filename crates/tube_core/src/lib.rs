@@ -13,6 +13,7 @@ mod network;
 mod osm;
 mod paths;
 mod snapshot;
+pub mod strands;
 mod tfl;
 mod track;
 mod trains;
@@ -30,6 +31,10 @@ pub use network::{Edge, Network, Station, StationId, parse_line_strings};
 pub use osm::{OsmRoute, OsmSnapshot, OsmStop, OsmWay, parse_full_relation, parse_route_ids};
 pub use paths::{Geometry, point_along};
 pub use snapshot::{LiveState, LiveStatus, STALE_AFTER};
+pub use strands::{
+    Capsule, Corridor, CorridorId, Layout, Node, Piece, SLOT_ORDER, StrandLevel, StrandParams,
+    StrandVertex, Topology, build_level, may_share, zoom_level,
+};
 pub use tfl::{
     APP_KEY_ENV, Client, Direction, Prediction, RouteSequence, StopPoint, StopPointSequence,
     parse_predictions, parse_route_sequence,

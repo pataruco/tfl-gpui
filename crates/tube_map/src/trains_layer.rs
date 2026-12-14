@@ -7,8 +7,8 @@ use tube_core::{Geometry, Viewport};
 use crate::map_view::MovingTrain;
 use crate::network_layer::{Theme, to_point};
 
-/// Diameter of a train dot: clearly bigger than a station dot (5 px) and the line width (3 px),
-/// so trains stand out on top of both.
+/// Diameter of a train dot: clearly bigger than a station capsule's width (6.5 px) and the line
+/// width (3 px), so trains stand out on top of both.
 const TRAIN_DIAMETER: f32 = 10.0;
 
 /// Outline width of a train dot.

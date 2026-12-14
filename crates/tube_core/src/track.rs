@@ -48,6 +48,15 @@ pub const RATIO_SLACK: f64 = 0.2;
 /// A detour that passes this close to another station of the line went the wrong way.
 pub const DETOUR_STATION_M: f64 = 150.0;
 
+/// A route that stops at a station must have that stop on the track it is cut from: within
+/// this distance of the track…
+pub const STOP_ON_TRACK_M: f64 = 60.0;
+
+/// …and within this distance along it of where the station snaps (stop nodes sit anywhere on a
+/// platform, which can be 150 m long). OSM routes with missing ways otherwise give cuts along
+/// some other track nearby.
+pub const STOP_REACH_M: f64 = 250.0;
+
 /// An edge whose snapping is more than this share of the curve's length is too short to trust.
 pub const MAX_SNAP_SHARE: f64 = 0.5;
 
@@ -335,6 +344,9 @@ pub struct Curve {
     pub terminus: bool,
     /// Largest turn, in degrees, that bending the ends onto the stations gave the end segments.
     pub end_turn_deg: f64,
+    /// The line whose route was used, if not the edge's own: lines that share track (see
+    /// [`Line::shares_track_with`]) may borrow each other's routes when their own give no curve.
+    pub borrowed_from: Option<Line>,
 }
 
 /// Why an edge kept its straight segment.
@@ -384,22 +396,39 @@ pub struct EdgeReport {
 pub fn curve_network(network: &Network, osm: &OsmSnapshot) -> (Network, Vec<EdgeReport>) {
     let mut edges = Vec::with_capacity(network.edges().len());
     let mut reports = Vec::with_capacity(network.edges().len());
-    for line in Line::ALL {
-        let stations: Vec<&Station> = network
+    let stations_of = |line: Line| -> Vec<&Station> {
+        network
             .stations()
             .iter()
             .filter(|s| s.lines.contains(&line))
-            .collect();
-        let routes: Vec<PreparedRoute<'_>> = osm
-            .routes_of(line)
-            .filter(|r| r.is_service())
-            .map(|r| PreparedRoute::new(r, osm, &stations))
+            .collect()
+    };
+    // Every line's routes, each with its stops mapped to that line's stations.
+    let prepared: Vec<(Line, Vec<PreparedRoute<'_>>)> = Line::ALL
+        .into_iter()
+        .map(|line| {
+            let stations = stations_of(line);
+            let routes = osm
+                .routes_of(line)
+                .filter(|r| r.is_service())
+                .map(|r| PreparedRoute::new(r, osm, &stations))
+                .collect();
+            (line, routes)
+        })
+        .collect();
+    for (line, routes) in &prepared {
+        let line = *line;
+        let stations = stations_of(line);
+        let borrowable: Vec<&PreparedRoute<'_>> = prepared
+            .iter()
+            .filter(|(other, _)| *other != line && line.shares_track_with(*other))
+            .flat_map(|(_, routes)| routes)
             .collect();
         for edge in network.edges().iter().filter(|e| e.line == line) {
             let (Some(a), Some(b)) = (network.station(&edge.a), network.station(&edge.b)) else {
                 continue;
             };
-            let (path, outcome) = curve_edge(a, b, &routes, &stations);
+            let (path, outcome) = curve_edge(a, b, routes, &borrowable, &stations);
             reports.push(EdgeReport {
                 line,
                 a: edge.a.clone(),
@@ -424,7 +453,7 @@ struct PreparedRoute<'a> {
     tracks: Vec<Track>,
     /// Each stop's station, if one of the line's stations is within [`STOP_MATCH_M`].
     stop_stations: Vec<Option<&'a StationId>>,
-    /// Station pairs (in id order) the route stops at one after the other.
+    /// Station pairs the route stops at one after the other, in the order it runs.
     served: HashSet<(&'a StationId, &'a StationId)>,
 }
 
@@ -448,16 +477,7 @@ impl<'a> PreparedRoute<'a> {
             .collect();
         let mut sequence: Vec<&StationId> = stop_stations.iter().flatten().copied().collect();
         sequence.dedup();
-        let served = sequence
-            .windows(2)
-            .map(|w| {
-                if w[0] <= w[1] {
-                    (w[0], w[1])
-                } else {
-                    (w[1], w[0])
-                }
-            })
-            .collect();
+        let served = sequence.windows(2).map(|w| (w[0], w[1])).collect();
         Self {
             route,
             tracks,
@@ -466,9 +486,31 @@ impl<'a> PreparedRoute<'a> {
         }
     }
 
-    fn serves(&self, a: &StationId, b: &StationId) -> bool {
-        let key = if a <= b { (a, b) } else { (b, a) };
-        self.served.contains(&key)
+    /// `true` unless the route has stops for `station` and none is on `track` near `snap` (see
+    /// [`STOP_ON_TRACK_M`] and [`STOP_REACH_M`]): a route's own stops show where its track runs.
+    fn stops_near(&self, track: &Track, snap: &Snap, station: &Station) -> bool {
+        let mut stops = self
+            .route
+            .stops
+            .iter()
+            .zip(&self.stop_stations)
+            .filter(|(_, id)| **id == Some(&station.id))
+            .map(|(stop, _)| stop.pos)
+            .peekable();
+        if stops.peek().is_none() {
+            return true;
+        }
+        stops.any(|pos| {
+            track
+                .passes(pos, STOP_ON_TRACK_M)
+                .iter()
+                .any(|s| (s.along_m - snap.along_m).abs() <= STOP_REACH_M)
+        })
+    }
+
+    /// `true` if the route stops at `from` and then at `to`.
+    fn runs(&self, from: &StationId, to: &StationId) -> bool {
+        self.served.contains(&(from, to))
     }
 
     /// Snaps for `station` on `track`: every pass within [`SNAP_MAX_M`], plus a track end that
@@ -510,31 +552,61 @@ struct Candidate<'r, 'a> {
     terminus: bool,
 }
 
+/// Groups of routes to try for an edge, in order; the first group giving any candidate is used.
+///
+/// Each OSM route holds the track for one direction of travel, and the two directions' tracks
+/// can run tens of metres apart. Taking every edge's curve from routes running the same way
+/// (lower station id to higher) puts lines that share track on the same running track, so their
+/// curves coincide and can be drawn side by side (M7). Then the other way; then routes of lines
+/// sharing track that serve the edge; then, unserved, any route of the line.
+fn route_pools<'r, 'a>(
+    a: &StationId,
+    b: &StationId,
+    own: &'r [PreparedRoute<'a>],
+    borrowable: &[&'r PreparedRoute<'a>],
+) -> Vec<(Vec<&'r PreparedRoute<'a>>, bool)> {
+    let (first, second) = if a <= b { (a, b) } else { (b, a) };
+    let own_refs: Vec<&PreparedRoute<'a>> = own.iter().collect();
+    let running = |routes: &[&'r PreparedRoute<'a>], from: &StationId, to: &StationId| {
+        routes
+            .iter()
+            .copied()
+            .filter(|r| r.runs(from, to))
+            .collect::<Vec<_>>()
+    };
+    vec![
+        (running(&own_refs, first, second), true),
+        (running(&own_refs, second, first), true),
+        (running(borrowable, first, second), true),
+        (running(borrowable, second, first), true),
+        (own_refs, false),
+    ]
+}
+
 fn curve_edge(
     a: &Station,
     b: &Station,
-    routes: &[PreparedRoute<'_>],
+    own: &[PreparedRoute<'_>],
+    borrowable: &[&PreparedRoute<'_>],
     stations: &[&Station],
 ) -> (Vec<LatLon>, Outcome) {
     let straight = vec![a.pos, b.pos];
     let straight_m = distance_m(a.pos, b.pos);
-    let serving: Vec<&PreparedRoute<'_>> =
-        routes.iter().filter(|r| r.serves(&a.id, &b.id)).collect();
-    let served = !serving.is_empty();
-    let pool = if served {
-        serving
-    } else {
-        routes.iter().collect()
-    };
-
-    let candidates: Vec<Candidate<'_, '_>> = pool
+    let Some((candidates, served)) = route_pools(&a.id, &b.id, own, borrowable)
         .into_iter()
-        .flat_map(|route| route.tracks.iter().map(move |track| (route, track)))
-        .filter_map(|(route, track)| candidate(route, track, a, b, straight_m))
-        .collect();
-    if candidates.is_empty() {
+        .map(|(pool, served)| {
+            let candidates: Vec<Candidate<'_, '_>> = pool
+                .into_iter()
+                .flat_map(|route| route.tracks.iter().map(move |track| (route, track)))
+                .filter_map(|(route, track)| candidate(route, track, a, b, straight_m))
+                .collect();
+            (candidates, served)
+        })
+        .find(|(candidates, _)| !candidates.is_empty())
+    else {
         return (straight, Outcome::Straight(Fallback::NoTrack));
-    }
+    };
+    let own_line = own.first().map(|r| r.route.line);
     // A cut shorter than the straight line isn't a more direct track: its stations snapped far
     // from it (a partial piece of track, say). Such cuts stay eligible but don't narrow the window.
     let best_ratio = candidates
@@ -597,6 +669,7 @@ fn curve_edge(
         served,
         terminus: best.terminus,
         end_turn_deg: end_turn_deg(&cut, &warped),
+        borrowed_from: Some(best.route.route.line).filter(|l| Some(*l) != own_line),
     };
     (thin(&warped), Outcome::Curved(curve))
 }
@@ -622,6 +695,9 @@ fn candidate<'r, 'a>(
                 .total_cmp(&gap(a2, b2))
                 .then(worst(a1, b1).total_cmp(&worst(a2, b2)))
         })?;
+    if !route.stops_near(track, &from, a) || !route.stops_near(track, &to, b) {
+        return None;
+    }
     let length_m = (from.along_m - to.along_m).abs();
     let is_end = |s: &Snap| s.distance_m > SNAP_MAX_M;
     Some(Candidate {

@@ -165,7 +165,7 @@ tfl-gpui/
 │  │  ├─ src/snapshot.rs      # live state: waiting / fresh / stale / no trains
 │  │  ├─ src/geo.rs           # LatLon, Web Mercator, Viewport, tiles in view
 │  │  ├─ src/paths.rs         # the one "path between two stations on screen" function
-│  │  ├─ src/strands.rs       # side-by-side offsets for shared track
+│  │  ├─ src/strands/         # corridors, slots and offsets for shared track
 │  │  ├─ src/labels.rs        # station-name placement
 │  │  ├─ src/hit.rs           # nearest train / station under the cursor
 │  │  ├─ src/status.rs        # worst status per line
@@ -242,9 +242,23 @@ against OSM on 2026-12-11; each fixes a case that failed without it.
 1. Read each line's OSM route relations from the snapshot; skip those named siding, depot or
    "between switches". Track = ways with an empty role; stops = nodes whose role starts with `stop`.
 2. Chain each relation's ways into polylines by exact coordinate equality, reversing ways as needed.
-3. Map each relation's stops to the nearest station of the same line within 400 m. Prefer relations
-   that stop at the edge's two stations one after the other; only if none does, use every relation
-   of the line and report it. (Without this, Camden Town–Euston ran via Mornington Crescent.)
+3. Map each relation's stops to the nearest station of the same line within 400 m. Try relations in
+   this order, using the first group that gives any valid cut:
+   1. the line's relations stopping at the lower station id and then the higher;
+   2. the line's relations stopping at them the other way;
+   3. the same two groups from lines that share track with it (Circle, District, H&C and
+      Metropolitan with each other; Piccadilly with District and Metropolitan; Metropolitan with
+      Jubilee), reported as borrowed;
+   4. every relation of the line, reported as not stopping at both.
+
+   Each direction's track can run tens of metres from the other's, so taking every edge from the
+   same direction puts lines sharing track on one curve, which M7 needs. Without the stop order,
+   Camden Town–Euston ran via Mornington Crescent.
+3a. A relation that stops at a station must have that stop within 60 m of the track it is cut from,
+   and within 250 m along it of where the station snaps; otherwise it gives no cut for the edge.
+   The Circle's relations miss the ways past Praed Street, so their Edgware Road–Paddington cut ran
+   along the H&C's alignment 280 m from their own Paddington stop; the Circle now borrows the
+   District's curve there.
 4. Snap each station to every *pass* of the track within 300 m and cut between the closest pair of
    passes along it: the Circle line passes Edgware Road and Paddington twice. Never raise 300 m —
    400 m snaps West Kensington onto Earl's Court's track.
@@ -268,22 +282,88 @@ against OSM on 2026-12-11; each fixes a case that failed without it.
     the curves that moved more than 20 m since the last build.
 
 ### Side-by-side strands
-1. Corridors: for every pair of adjacent stations, the set of *visible* lines running between them,
-   drawn along one shared representative path so lines in a corridor stay parallel. Group lines into
-   a corridor only where their curves really run together (within about 30 m, Hausdorff distance) —
-   the same two stations can be joined by different tracks on different lines — and use the curve
-   with the best match (served, closest snaps) as the representative.
-2. Slots: order lines by one fixed global order; on a corridor carrying n lines, line i sits
-   (i − (n−1)/2) × spacing to the left of the path's direction (spacing ≈ line width + 1 px).
-3. Orientation: give each run of consecutive corridors carrying the same set of lines one direction, so
-   a line keeps its side along the run. Lines may cross at junctions — accepted (non-goal).
-4. Offsets are fixed pixel vectors: zoom scales the map uniformly, so where a line's two offset
-   segments meet at a vertex (a miter) is the same pixel offset at every zoom. Compute once — and again
-   when a line is toggled — then `screen = project(point) + offset`. Cap long miters on sharp turns.
-5. Curves fold over themselves when zoomed out, so simplify each path per zoom level (Douglas–Peucker,
-   ~1 px tolerance) before offsetting, and cache the result per zoom level.
-6. Stations become capsules across their strands (a stroked segment with round caps); trains run on
-   their own line's strand.
+Built once at load by `tube_core::strands`; `Geometry` holds the result. The rules were measured on
+the real data with a prototype before they were written in Rust.
+
+0. **Units and constants.** Analysis runs in ground metres on the Web Mercator plane, scaled by
+   cos 51.5°. Screen y points down. Curves are sampled every 10 m. Constants: TOL = 30 m, FRAC = 0.9,
+   STATION_TOL = 60 m, MAX_HOPS = 12, TAIL_TOL = 20 m, MIN_TAIL = 100 m, END_EPS = 20 m,
+   SPACING = 4 px (line width 3 + 1), MITER_MAX = 2, DP = 0.5 px per whole zoom level,
+   THROUGH_DOT = −0.5. They live in `StrandParams`.
+1. **May share.** Two lines may be drawn as one bundle only if they are the same line or the pair is
+   in the table `Line::shares_track_with`: every pair within {Circle, District, H&C, Met}, plus
+   {Picc, District}, {Picc, Met} and {Met, Jubilee}. Every merge in rules 3, 5 and 7 must pass this
+   gate. Deep-tube pairs that run close together (Northern and Victoria at Euston, Central and
+   District at Mile End) are never bundled, even where they draw on top of each other.
+2. **Running together.** near(E→F) is the share of E's 10 m samples that lie within TOL of polyline
+   F. E and F run together if near(E→F) ≥ FRAC and near(F→E) ≥ FRAC.
+3. **Pair corridors.** Group edges by unordered station pair. Inside a group, join two edges if they
+   run together (rule 2) and may share (rule 1). Joining is transitive, so the gate holds for pairs,
+   not whole bundles: at Gloucester Road the Piccadilly joins Circle and District through the
+   District. Each cluster becomes one corridor (u, v). Its curve is the member with the least summed
+   mean distance to the others; ties go by slot order. A corridor stores only that one curve,
+   oriented u→v.
+4. **Nodes and routes.** A corridor joins two nodes. A node is a station or a virtual junction
+   (rule 7). Each edge (line, a, b) has a route: an ordered list of (corridor, forward) pieces
+   leading from a to b.
+5. **Express riders.** Edge E = (L, a, b) becomes a rider on host line H ≠ L if all of these hold:
+   - L and H may share, and L may share with every line on the host corridors.
+   - a and b are both on H.
+   - H's shortest chain from a to b has 2 to MAX_HOPS hops.
+   - E and the joined host curves run together (rule 2).
+   - The stations in between project onto E in order, each within STATION_TOL.
+
+   If several hosts qualify, take the one with most hops, then the first in slot order. The rider's
+   route becomes the host pieces, L joins those corridors, and E's own curve is dropped. If that
+   leaves E's old corridor with other members, pick its curve again.
+6. **Line sets.** lines(c) is the set of lines whose routes include corridor c. Each (corridor,
+   line) pair has one slot.
+7. **Y-tails at virtual junctions.** Two corridors C and D that end at the same node s are split
+   when all of these hold:
+   - Every line of C may share with every line of D.
+   - Running from s, C stays within TAIL_TOL of D for run_c, and D within TAIL_TOL of C for run_d.
+   - min(run_c, run_d) ≥ MIN_TAIL.
+   - Neither run covers its whole corridor to within END_EPS. If they share both end stations,
+     neither may be whole.
+
+   To split, put junction J on the corridor with more lines (ties: lower id), run_c along it. The
+   shared corridor S runs from s to J and carries lines(C) ∪ lines(D). C′ and D′ run from J to
+   their far ends. Every route through C or D now goes through S and then C′ or D′. If D covers all
+   of C, C's far end is a junction and D runs on past it, D becomes [C, D′]. Repeat, longest run
+   first, until nothing qualifies. Two branches of one line split the same way; the line then
+   appears once on S.
+8. **Through pairs.** For each line L and node s, take the corridors carrying L that end at s. Two
+   of them form a through pair. With more than two, a pair counts only if its outgoing tangents
+   (from s to the point min(60 m, length/3) along) have a dot product below THROUGH_DOT.
+9. **Orientation.** Each corridor has a flip bit; it is drawn u→v if the bit is 0, else v→u. A
+   through pair must keep the line on the same side. Its weight is the shorter corridor's length in
+   metres if both carry at least 2 lines, else 0.001. Add the constraints heaviest first to a parity
+   union-find; skip and report any that contradicts it.
+10. **Slots.** Lines take the order `strands::SLOT_ORDER`, as on the Tube map: Metropolitan, H&C,
+    Circle, District, Piccadilly, Jubilee, Central, Bakerloo, Northern, Victoria, W&C. On a
+    corridor with n visible lines, line i sits (i − (n−1)/2) × SPACING px to the left of the drawn
+    direction, where left of t is (t.y, −t.x).
+11. **Strands per whole zoom level z.** Project the corridor's curve to pixels at z and simplify it
+    with Douglas–Peucker at DP. Each inner vertex gets a miter offset, capped at MITER_MAX × the
+    offset; end vertices use their own segment's normal. Then unfold: while an offset segment runs
+    against its source segment, delete its inner vertex. Store each vertex as (latitude/longitude,
+    pixel offset). Build all 8 levels at load, and again only when the visible lines change.
+12. **Screen path.** `Geometry::screen_path(line, a, b, viewport)` joins the line's strands along
+    the edge's route, each vertex at `to_screen(point) + offset`. At a virtual junction where the
+    line's slot changes, drop the junction vertex on both sides, so the change is one diagonal. The
+    offset depends only on the whole zoom level, never on pan or fractional zoom: nothing jitters
+    and the spacing stays the same.
+13. **Trains.** A train is at `point_along(screen_path(line, from, to), progress)`, so it rides its
+    own line's strand through every piece of its route, rider and tail pieces included.
+14. **Capsules** (stations only, never junctions). The ends are the strand ends at station s of
+    every line that stops at s; a line passing without stopping adds nothing. The main corridor is
+    the one with most ends (ties: lower id). The capsule runs along the main corridor's normal at s,
+    from the lowest end to the highest. Stroke it with round caps: dark 6.5 px, then white 4 px on
+    top. A capsule with no length is a round dot of the same sizes.
+15. **Visibility.** Hidden lines leave every line set before rules 8–11: slots rebalance and
+    corridors with no visible line are not drawn. Rules 1–7 run once, over all lines.
+16. **Drawing.** Stroke each (corridor, line) strand once, with round joins, all of one line's
+    strands in one path: halos first, then colours. Capsules go on top.
 
 ## Milestones
 

@@ -94,6 +94,28 @@ impl Line {
         }
     }
 
+    /// Returns `true` if trains of the two lines run on the same tracks somewhere: the
+    /// sub-surface lines (Circle, District, Hammersmith & City, Metropolitan) with each other,
+    /// and the Piccadilly with the District and the Metropolitan, and the Metropolitan with the
+    /// Jubilee. Every line shares track with itself.
+    ///
+    /// Deep-tube lines that only meet at interchanges never share: their tunnels are separate,
+    /// however close they run.
+    #[must_use]
+    pub fn shares_track_with(self, other: Self) -> bool {
+        use Line::{Circle, District, HammersmithCity, Jubilee, Metropolitan, Piccadilly};
+        let sub_surface = |l: Self| matches!(l, Circle | District | HammersmithCity | Metropolitan);
+        self == other
+            || (sub_surface(self) && sub_surface(other))
+            || matches!(
+                (self, other),
+                (Piccadilly, District | Metropolitan)
+                    | (District | Metropolitan, Piccadilly)
+                    | (Metropolitan, Jubilee)
+                    | (Jubilee, Metropolitan)
+            )
+    }
+
     /// Returns the line's colour as `0xRRGGBB`.
     ///
     /// Values are TfL's line-diagram colours. The API doesn't expose colours, so they're fixed here;
@@ -133,6 +155,22 @@ mod tests {
             assert_eq!(Line::from_id(line.id()), Some(line));
         }
         assert_eq!(Line::from_id("dlr"), None);
+    }
+
+    #[test]
+    fn shared_track_is_symmetric_and_reflexive() {
+        for a in Line::ALL {
+            assert!(a.shares_track_with(a));
+            for b in Line::ALL {
+                assert_eq!(a.shares_track_with(b), b.shares_track_with(a), "{a} / {b}");
+            }
+        }
+        assert!(Line::Circle.shares_track_with(Line::District));
+        assert!(Line::Metropolitan.shares_track_with(Line::Jubilee));
+        assert!(Line::Piccadilly.shares_track_with(Line::District));
+        assert!(!Line::Victoria.shares_track_with(Line::Northern));
+        assert!(!Line::Circle.shares_track_with(Line::Piccadilly));
+        assert!(!Line::Central.shares_track_with(Line::District));
     }
 
     #[test]
