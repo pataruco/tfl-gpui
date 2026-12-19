@@ -641,13 +641,16 @@ styles · Rust distance to a segment, `Option` chaining.
 **Read:** `examples/popover.rs`, `examples/anchor.rs`.
 
 **Files:**
-- Create: `crates/tube_core/src/hit.rs` (unit tests inside)
-- Modify: `crates/tube_map/src/{map_view.rs, overlay.rs}`
+- Create: `crates/tube_core/src/hit.rs` (unit tests inside), `crates/tube_map/src/hover.rs`
+- Modify: `crates/tube_core/src/trains.rs` (`Train::next_stop`),
+  `crates/tube_map/src/{map_view.rs, overlay.rs, trains_layer.rs, network_layer.rs, live.rs}`
 
-**Interfaces (suggested):**
+**Interfaces (as built):**
 - Produces: `hit::Hit { Train(usize), Station(usize) }`;
   `hit::nearest(trains: &[ScreenPx], stations: &[(ScreenPx, ScreenPx)], cursor: ScreenPx) -> Option<Hit>`
-  (stations are capsule end points; distance is to the capsule's centre segment).
+  (stations are capsule end points; distance is to the capsule's centre segment);
+  `Countdown::until(SignedDuration)` ("due", "N min"); `Train::next_stop(now)`;
+  `names::display_destination(&str) -> Option<String>`. The rules are in the spec's "Hover details".
 
 - [ ] **Step 1: Write the failing tests:**
 
@@ -660,9 +663,11 @@ styles · Rust distance to a segment, `Option` chaining.
 - [ ] **Step 2: Run them.** Run: `cargo test -p tube_core hit` — Expected: FAIL.
 - [ ] **Step 3: Implement** `nearest`.
 - [ ] **Step 4: Run them.** Expected: PASS.
-- [ ] **Step 5: Show tooltips.** Hints: on mouse move, store the `Hit` and `notify` only when it changes;
-  render the tooltip with `deferred(anchored().position(cursor).child(…))`, which keeps it inside the
-  window.
+- [ ] **Step 5: Show tooltips.** Hints: on mouse move, and on animation frames (trains move under a
+  still cursor), work out the tooltip and `notify` only when it changes; render it with
+  `deferred(anchored().attach(cursor box, Anchor::BottomRight).child(…))`. `.position(cursor)` with
+  an `.offset` loses the offset when the tooltip switches sides near an edge, so attach it to a
+  small box around the pointer instead.
 - [ ] **Step 6: Look.** Run: `cargo run -p tube_map` — Expected: tooltips follow the cursor and never
   clip at the window edges.
 - [ ] **Step 7: Commit.** `git commit -m "feat: hover details for trains and stations"`

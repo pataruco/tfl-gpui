@@ -550,3 +550,37 @@ fn most_fixture_trains_are_placed() {
         in_service.len()
     );
 }
+
+// M9: the stop a hover tooltip names, and its countdown.
+
+#[test]
+fn next_stop_is_first_not_yet_reached() {
+    let train = victoria_train(
+        "Between Green Park and Oxford Circus",
+        &[(GREEN_PARK, -40), (OXFORD_CIRCUS, 90), (WARREN_STREET, 210)],
+    );
+    let next = train.next_stop(now()).expect("a next stop");
+    assert_eq!(next.station.as_str(), OXFORD_CIRCUS);
+    // Exactly on time still counts as next: it's "due", not gone.
+    let next = train.next_stop(at(90)).expect("a next stop");
+    assert_eq!(next.station.as_str(), OXFORD_CIRCUS);
+    // Between polls the answer moves on with the clock.
+    let next = train.next_stop(at(91)).expect("a next stop");
+    assert_eq!(next.station.as_str(), WARREN_STREET);
+}
+
+#[test]
+fn next_stop_when_data_is_stale_is_the_last() {
+    let train = victoria_train(
+        "At Oxford Circus",
+        &[(OXFORD_CIRCUS, 0), (WARREN_STREET, 120)],
+    );
+    let next = train.next_stop(at(600)).expect("a next stop");
+    assert_eq!(next.station.as_str(), WARREN_STREET);
+}
+
+#[test]
+fn next_stop_empty_timeline() {
+    let train = victoria_train("At Oxford Circus", &[]);
+    assert_eq!(train.next_stop(now()), None);
+}
