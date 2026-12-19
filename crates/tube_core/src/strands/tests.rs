@@ -962,6 +962,31 @@ fn geometry_set_visible_rebalances() {
     assert!(geometry.capsule(&sid("A"), &vp).is_none());
 }
 
+#[test]
+fn borrowed_track_on_hidden_line_rides_a_visible_one() {
+    let mut geometry = Geometry::new(two_lines());
+    let vp = viewport(14.0);
+    let pos = |line: Line| TrackPos {
+        line,
+        from: sid("A"),
+        to: sid("B"),
+        progress: 0.25,
+    };
+    geometry.set_visible(&[Line::District].into_iter().collect());
+    // A train placed on a Circle edge (TfL's line or a fallback) while Circle is hidden is drawn
+    // on the District strand between the same stations.
+    let borrowed = geometry.position(&pos(Line::Circle), &vp).expect("placed");
+    let own = geometry
+        .position(&pos(Line::District), &vp)
+        .expect("placed");
+    assert_eq!(borrowed, own);
+    // No visible line joins A and B: nowhere to draw it.
+    geometry.set_visible(&[Line::Victoria].into_iter().collect());
+    assert!(geometry.position(&pos(Line::Circle), &vp).is_none());
+    geometry.set_visible(&BTreeSet::new());
+    assert!(geometry.position(&pos(Line::Circle), &vp).is_none());
+}
+
 // --- Review follow-ups ---
 
 /// `line`'s raw strand on each piece of `route`, oriented along the route.

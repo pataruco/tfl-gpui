@@ -1,0 +1,89 @@
+[
+  {
+    "id": "bakerloo",
+    "name": "Bakerloo",
+    "lineStatuses": [
+      {
+        "lineId": "bakerloo",
+        "statusSeverity": 9,
+        "statusSeverityDescription": "Minor Delays",
+        "reason": "  Bakerloo Line: Minor delays due to an earlier signal failure.  ",
+        "validityPeriods": [
+          { "fromDate": "2026-12-19T10:00:00Z", "toDate": "2026-12-19T23:59:00Z", "isNow": true }
+        ]
+      },
+      {
+        "lineId": "bakerloo",
+        "statusSeverity": 5,
+        "statusSeverityDescription": "Part Closure",
+        "reason": "No service between Queen's Park and Harrow & Wealdstone.",
+        "validityPeriods": []
+      },
+      {
+        "lineId": "bakerloo",
+        "statusSeverity": 9,
+        "statusSeverityDescription": "Minor Delays",
+        "reason": "Bakerloo Line: Minor delays due to an earlier signal failure.",
+        "validityPeriods": []
+      }
+    ]
+  },
+  {
+    "id": "central",
+    "name": "Central",
+    "lineStatuses": [
+      { "statusSeverity": 0, "statusSeverityDescription": "Special Service", "reason": "   ", "validityPeriods": [] }
+    ]
+  },
+  {
+    "id": "circle",
+    "name": "Circle",
+    "lineStatuses": [
+      { "statusSeverity": 10, "statusSeverityDescription": "Good Service", "validityPeriods": [] },
+      { "statusSeverity": 16, "statusSeverityDescription": "Not Running", "reason": "Circle line: not running tonight." }
+    ]
+  },
+  {
+    "id": "district",
+    "name": "District",
+    "lineStatuses": [
+      { "statusSeverity": 20, "statusSeverityDescription": "Service Closed", "reason": null }
+    ]
+  },
+  {
+    "id": "jubilee",
+    "name": "Jubilee",
+    "lineStatuses": [
+      { "statusSeverity": 99, "statusSeverityDescription": "Something New" },
+      { "statusSeverity": 10, "statusSeverityDescription": "Good Service" }
+    ]
+  },
+  {
+    "id": "victoria",
+    "name": "Victoria",
+    "lineStatuses": [
+      { "statusSeverity": 10, "statusSeverityDescription": "Good Service", "validityPeriods": [] }
+    ]
+  },
+  {
+    "id": "waterloo-city",
+    "name": "Waterloo & City",
+    "lineStatuses": [
+      {
+        "statusSeverity": 4,
+        "statusSeverityDescription": "Planned Closure",
+        "reason": "Waterloo & City line: no service on Saturdays.",
+        "validityPeriods": [
+          { "fromDate": "2026-12-19T04:15:00Z", "toDate": "2026-12-19T23:59:00Z", "isNow": false }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dlr",
+    "name": "DLR",
+    "lineStatuses": [
+      { "statusSeverity": 1, "statusSeverityDescription": "Closed", "reason": "Not a Tube line." }
+    ]
+  }
+]

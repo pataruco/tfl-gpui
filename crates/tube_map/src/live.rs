@@ -1,4 +1,4 @@
-//! Polls TfL for arrivals in the background and hands the results to the map.
+//! Polls TfL for arrivals and line statuses in the background and hands the results to the map.
 
 use std::error::Error;
 use std::time::Duration;
@@ -10,17 +10,50 @@ use tube_core::{Client, Line, TflError};
 use crate::map_view::MapView;
 
 /// How often to ask TfL for arrivals. TfL caches the response for 30 s, so polling faster only
-/// returns the same data; together with nothing else that's 2 requests a minute, well under
-/// the anonymous limit.
+/// returns the same data.
 const POLL_INTERVAL: Duration = Duration::from_secs(30);
+
+/// How often to ask TfL for line statuses (M10). With arrivals every 30 s that's 2.5 requests a
+/// minute, within the 3 the spec allows and well under the anonymous limit.
+const STATUS_INTERVAL: Duration = Duration::from_secs(120);
 
 /// Identifies this app to TfL, as their API guidance asks.
 const USER_AGENT: &str = "tfl-gpui/0.1 (+https://github.com/pataruco/tfl-gpui)";
 
-/// Starts the polling loop: fetch all 11 lines' arrivals on a background thread, give the result
-/// to the view, wait [`POLL_INTERVAL`], repeat. The loop ends when the view is dropped or the
-/// returned task is.
+/// Starts the arrivals loop: fetch all 11 lines' arrivals, give the result to the view, wait
+/// [`POLL_INTERVAL`], repeat. The loop ends when the view is dropped or the returned task is.
 pub fn spawn_poller(cx: &mut Context<MapView>) -> Task<()> {
+    spawn_loop(
+        cx,
+        POLL_INTERVAL,
+        "arrivals",
+        |client| client.arrivals(&Line::ALL),
+        MapView::apply_live,
+    )
+}
+
+/// Starts the line status loop: fetch every line's status, give it to the view, wait
+/// [`STATUS_INTERVAL`], repeat. The loop ends when the view is dropped or the returned task is.
+pub fn spawn_status_poller(cx: &mut Context<MapView>) -> Task<()> {
+    spawn_loop(
+        cx,
+        STATUS_INTERVAL,
+        "line status",
+        Client::line_status,
+        MapView::apply_status,
+    )
+}
+
+/// Runs `fetch` on a background thread every `interval`, starting now, and hands each result
+/// (with the time it arrived) to `apply` on the view, then redraws. A failure is logged as a
+/// failed `what` poll and passed on as text.
+fn spawn_loop<T: Send + 'static>(
+    cx: &mut Context<MapView>,
+    interval: Duration,
+    what: &'static str,
+    fetch: fn(&Client) -> Result<T, TflError>,
+    apply: fn(&mut MapView, Result<T, String>, Timestamp),
+) -> Task<()> {
     let client = Client::from_env(USER_AGENT);
     cx.spawn(async move |this, cx| {
         loop {
@@ -29,20 +62,20 @@ pub fn spawn_poller(cx: &mut Context<MapView>) -> Task<()> {
             // UI thread.
             let result = cx
                 .background_executor()
-                .spawn(async move { request.arrivals(&Line::ALL) })
+                .spawn(async move { fetch(&request) })
                 .await
                 .map_err(|e| describe(&e));
             if let Err(error) = &result {
-                tracing::warn!(%error, "TfL arrivals poll failed");
+                tracing::warn!(%error, "TfL {what} poll failed");
             }
             let updated = this.update(cx, |view, cx| {
-                view.apply_live(result, Timestamp::now());
+                apply(view, result, Timestamp::now());
                 cx.notify();
             });
             if updated.is_err() {
                 break; // The view is gone.
             }
-            cx.background_executor().timer(POLL_INTERVAL).await;
+            cx.background_executor().timer(interval).await;
         }
     })
 }

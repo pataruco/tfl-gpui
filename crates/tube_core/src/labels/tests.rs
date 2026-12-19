@@ -5,8 +5,8 @@ use std::collections::{BTreeSet, HashMap};
 
 use super::{
     LabelParams, LabelSize, LabelSizes, LevelInput, Placed, Placement, S_MAX, Sector, Slot,
-    StationInput, StrandInput, hidden_twins, hits_capsule, importance, order_key, overlap_interval,
-    place_level,
+    StationInput, StrandInput, hidden_twins, hidden_twins_among, hits_capsule, importance,
+    order_key, overlap_interval, place_level,
 };
 use crate::strands::Vec2;
 use crate::{Edge, LatLon, Line, Network, Station, StationId};
@@ -370,6 +370,15 @@ fn same_name_merge() {
     assert_eq!(hidden, [sid("HSD")].into_iter().collect::<BTreeSet<_>>());
     let far = hammersmiths(800.0);
     assert!(hidden_twins(&far, 500.0).is_empty());
+}
+
+#[test]
+fn same_name_merge_among_shown() {
+    // With HSC left out (its lines hidden), HSD keeps the name.
+    let near = hammersmiths(300.0);
+    assert!(hidden_twins_among(&near, |id| *id != sid("HSC"), 500.0).is_empty());
+    let both = hidden_twins_among(&near, |_| true, 500.0);
+    assert_eq!(both, hidden_twins(&near, 500.0));
 }
 
 #[test]

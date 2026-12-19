@@ -388,8 +388,21 @@ pub fn order_key<'a>(
 /// in [`order_key`], is less than `dup_m` metres away (rule 5).
 #[must_use]
 pub fn hidden_twins(network: &Network, dup_m: f64) -> BTreeSet<StationId> {
+    hidden_twins_among(network, |_| true, dup_m)
+}
+
+/// Like [`hidden_twins`], but only among the stations for which `among` is true.
+///
+/// A station left out neither hides a twin nor is hidden. Pass the stations that have a capsule,
+/// so a twin whose lines are all hidden doesn't take the name with it (rule 15).
+#[must_use]
+pub fn hidden_twins_among(
+    network: &Network,
+    among: impl Fn(&StationId) -> bool,
+    dup_m: f64,
+) -> BTreeSet<StationId> {
     let mut groups: HashMap<String, Vec<(u32, &StationId)>> = HashMap::new();
-    for station in network.stations() {
+    for station in network.stations().iter().filter(|s| among(&s.id)) {
         groups
             .entry(display_name(&station.name))
             .or_default()
@@ -1244,16 +1257,20 @@ impl<'a> LevelPlacer<'a> {
 
 impl Geometry {
     /// Returns what placing names at whole zoom `level` needs, in world pixels at the level
-    /// (s = 1): every station with a capsule, every drawn strand and the line edges.
+    /// (s = 1): every station with a capsule, every drawn strand and the visible lines' edges.
     ///
-    /// Display names, importance and same-name twins (rules 3–5) come from the network; label
-    /// sizes from `sizes`.
+    /// Display names and importance (rules 3–4) come from the network; same-name twins (rule 5)
+    /// only among stations with a capsule; label sizes from `sizes`.
     #[must_use]
     pub fn label_level(&self, level: u8, sizes: &impl LabelSizes) -> LevelInput {
         let zoom = f64::from(level);
         let network = self.network();
-        let hidden = hidden_twins(network, DUP_M);
         let capsules = self.capsules_at(zoom);
+        let hidden = hidden_twins_among(
+            network,
+            |id| capsules.is_some_and(|c| c.contains_key(id)),
+            DUP_M,
+        );
         let mut index: HashMap<&StationId, usize> = HashMap::new();
         let mut stations = Vec::new();
         for station in network.stations() {
@@ -1289,6 +1306,7 @@ impl Geometry {
         let edges = network
             .edges()
             .iter()
+            .filter(|e| self.visible().contains(&e.line))
             .filter_map(|e| Some((*index.get(&e.a)?, *index.get(&e.b)?)))
             .collect();
         LevelInput {

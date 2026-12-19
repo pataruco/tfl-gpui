@@ -2,7 +2,7 @@
 //! licence requires) and the hover tooltip (M9).
 
 use gpui::{
-    Anchor, AnyElement, Bounds, FontWeight, Pixels, Point, anchored, deferred, div, point,
+    Anchor, AnyElement, Bounds, FontWeight, Hsla, Pixels, Point, anchored, deferred, div, point,
     prelude::*, px, rgb,
 };
 use jiff::Timestamp;
@@ -29,7 +29,7 @@ pub const STATUS_BAR_HEIGHT: f32 = 28.0;
 
 /// Builds the status bar pinned to the bottom of the map.
 pub fn status_bar(live: &LiveState, trains: usize, now: Timestamp, theme: &Theme) -> AnyElement {
-    let updated = live.fetched_at().map(london_time);
+    let updated = live.fetched_at().map(|at| london_time(at, "%H:%M:%S"));
     let text = match (live.status(now), updated) {
         (LiveStatus::Fresh, Some(at)) => format!("Updated {at} · {trains} trains"),
         (LiveStatus::Stale, Some(at)) => match live.last_error() {
@@ -58,12 +58,12 @@ pub fn status_bar(live: &LiveState, trains: usize, now: Timestamp, theme: &Theme
         .into_any_element()
 }
 
-/// Formats `at` as London wall-clock time, `HH:MM:SS`; falls back to UTC if the zone database
-/// isn't available.
-fn london_time(at: Timestamp) -> String {
+/// Formats `at` as London wall-clock time with `strftime` `format`, such as `"%H:%M:%S"`; falls
+/// back to UTC if the zone database isn't available.
+pub fn london_time(at: Timestamp, format: &str) -> String {
     match at.in_tz(LONDON) {
-        Ok(zoned) => zoned.strftime("%H:%M:%S").to_string(),
-        Err(_) => format!("{} UTC", at.strftime("%H:%M:%S")),
+        Ok(zoned) => zoned.strftime(format).to_string(),
+        Err(_) => format!("{} UTC", at.strftime(format)),
     }
 }
 
@@ -132,13 +132,20 @@ pub fn tooltip(tooltip: &Tooltip, cursor: Point<Pixels>, theme: &Theme) -> AnyEl
 
 /// A row that starts with `line`'s colour swatch; the caller adds the text.
 fn line_row(line: Line, theme: &Theme) -> gpui::Div {
-    div().flex().items_center().gap_1().child(
-        div()
-            .flex_none()
-            .size(px(SWATCH))
-            .rounded_sm()
-            .border_1()
-            .border_color(theme.tooltip_border)
-            .bg(rgb(line.colour())),
-    )
+    div()
+        .flex()
+        .items_center()
+        .gap_1()
+        .child(swatch(line, theme.tooltip_border))
+}
+
+/// `line`'s colour swatch, outlined in `border`.
+pub fn swatch(line: Line, border: Hsla) -> gpui::Div {
+    div()
+        .flex_none()
+        .size(px(SWATCH))
+        .rounded_sm()
+        .border_1()
+        .border_color(border)
+        .bg(rgb(line.colour()))
 }

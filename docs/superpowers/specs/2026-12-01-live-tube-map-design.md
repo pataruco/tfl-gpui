@@ -94,8 +94,9 @@ only.
 - Live: `GET /Line/<all 11 ids, comma-separated>/Arrivals` → ~4,000 predictions, 3.7 MB (166 KB with
   `Accept-Encoding: gzip`). Cached for 30 s; values move in 30 s steps; data is about a minute old on
   arrival.
-- Status: `GET /Line/Mode/tube/Status` → `lineStatuses[].statusSeverity` (10 = Good Service; show the
-  lowest).
+- Status: `GET /Line/Mode/tube/Status` → `lineStatuses[].statusSeverity` (10 = Good Service). The
+  codes are not ordered by how bad they are (0 Special Service, 16 Not Running, 20 Service Closed), so
+  show the worst by the badness ranking in "Line panel" below, not the lowest code.
 - `currentLocation`: "Between X and Y" 34% · "At X Platform N" 32% · "Approaching X" 10% · "Left X" 8% ·
   "At X" 8% · "At Platform" 4% · sidings 2% · "Departed X" 1% · rare others or blank.
 - Station names in that text match `stationName` minus " Underground Station" 92% of the time → a
@@ -356,6 +357,10 @@ the real data with a prototype before they were written in Rust.
     and the spacing stays the same.
 13. **Trains.** A train is at `point_along(screen_path(line, from, to), progress)`, so it rides its
     own line's strand through every piece of its route, rider and tail pieces included.
+    - A train whose own line is hidden is not drawn or hit-tested, wherever it is.
+    - Borrowed track: if the train's own line is shown but its position's line is hidden (a
+      fallback edge of another line), it rides the first visible line, in `Line` order, that joins
+      the same two stations. If none does, it is not drawn.
 14. **Capsules** (stations only, never junctions). The ends are the strand ends at station s of
     every line that stops at s; a line passing without stopping adds nothing. The main corridor is
     the one with most ends (ties: lower id). The capsule runs along the main corridor's normal at s,
@@ -404,7 +409,9 @@ light hold (HOLD = 6) and the repair step.
 5. **Same name.** Stations that share a display name and are less than DUP_M = 500 m apart get one
    name, at every level. The name goes on the first in `order_key`. Today this hides 940GZZLUERB
    (Edgware Road, Bakerloo), 940GZZLUHSD (Hammersmith, District/Piccadilly) and 940GZZLUPAH
-   (Paddington, Circle/H&C). Their capsules still block other names.
+   (Paddington, Circle/H&C). Their capsules still block other names. Twins are worked out only
+   among stations that have a capsule at the level: when the kept twin's lines are all hidden, the
+   other twin is named (Bakerloo only: "Edgware Road" on 940GZZLUERB).
 6. **Capsule axis.** Each station has a unit axis n: the main corridor's normal from strands rule 14,
    the same one its capsule runs along. A dot has an axis too.
    - Sector k in 0..7 means the angle 45k° counter-clockwise from east, with y up: 0 E, 1 NE, 2 N,
@@ -447,7 +454,7 @@ light hold (HOLD = 6) and the repair step.
 10. **Consistency** (3 sweeps over stations in `order_key`).
     - Each station has a preferred candidate, at first the cheapest.
     - Among candidates with cost ≤ cheapest + 4, pick the one that maximises agree. agree is the
-      sum, over line neighbours b sorted by id, of side(a→b, this box) × side(a→b, b's preferred
+      sum, over neighbours b along visible lines sorted by id, of side(a→b, this box) × side(a→b, b's preferred
       box).
     - side is the sign of cross(b − a, box centre − that box's station). It is 0 when the cross
       product is tiny.
@@ -540,6 +547,9 @@ Hit-tested by `tube_core::hit`, shown by the app's hover module and overlay (M9)
      A double-click's second press, and a scroll or pinch with the button held, count too.
    - When the pointer leaves the window, or a drag is released outside it.
    - Over the status bar, which covers the map beneath it.
+   - Over the line panel (M10). A drag that crosses it pans again from where it comes back onto
+     the map, so the map doesn't jump. A press made on the panel never pans the map, even when it
+     is dragged onto it, and no tooltip shows until its button is up.
 8. **Placement.**
    - `deferred(anchored().attach(cursor box, BottomRight).anchor(TopLeft))`, built in window
      coordinates. The cursor box covers the macOS arrow, so the tooltip never hides what it
@@ -548,6 +558,42 @@ Hit-tested by `tube_core::hit`, shown by the app's hover module and overlay (M9)
      box, and then snaps inside the window. It never clips.
 9. **Style.** Theme colours for background, border and text (light and dark). Extra-small text,
    padding, rounded corners, a 1 px border and a medium shadow. The first line is semibold.
+
+### Line panel
+Lists the lines, their live status and a show/hide toggle (M10).
+
+1. **Layout.** A fixed-width column (240 px) on the right of the map. `l` shows or hides it. The map
+   is the window less the panel: the first fit, a reset and hover all use the map's bounds.
+2. **Rows.** One per line, in `Line` order: colour swatch, name, worst status, and a box that is
+   filled when the line is shown. A hidden line's row is dimmed. Clicking a row toggles its line.
+   Hovering a row shows TfL's reasons, if any, in a tooltip.
+3. **Status.** Polled every 120 s (with arrivals every 30 s, 2.5 requests a minute). Every entry
+   counts, whatever `isNow` says: TfL can mark a closure in force as not now. A line takes its worst
+   entry by badness, highest first; ties keep the first. Its reasons are all its entries' reasons,
+   trimmed, blanks and repeats dropped. A line TfL leaves out shows "Unknown"; ids that aren't Tube
+   lines are ignored.
+
+   | Badness | Codes |
+   |---|---|
+   | 100 | 1 Closed, 16 Not Running, 20 Service Closed |
+   | 90 | 2 Suspended |
+   | 80 | 4 Planned Closure |
+   | 75 | 3 Part Suspended |
+   | 70 | 5 Part Closure, 11 Part Closed |
+   | 60 | 6 Severe Delays |
+   | 50 | 8 Bus Service, 15 Diverted |
+   | 40 | 7 Reduced Service |
+   | 30 | 9 Minor Delays, 17 Issues Reported |
+   | 25 | any other code |
+   | 20 | 0 Special Service, 12 Exit Only, 14 Change of frequency |
+   | 10 | 13 No Step Free Access, 19 Information |
+   | 0 | 10 Good Service, 18 No Issues |
+4. **Freshness.** The header says when the statuses arrived ("Status 14:05"). A failed poll keeps
+   the last good statuses; after 240 s with no good poll it says "Stale · 14:05". Before the first
+   good poll it says "Status unavailable" if a poll failed.
+5. **Toggling.** The row changes at once. The strands are rebuilt for the new set of lines off the
+   UI thread, then the map, names and hover all switch to the result. Only the newest rebuild is
+   used. Trains and the status bar's train count follow the lines actually drawn.
 
 ## Milestones
 
@@ -583,7 +629,7 @@ outside the viewport.
   the status bar and panel.
 - Tunable constants: the "Approaching" progress, station dwell time, easing duration, frame rate
   (~30 fps), strand spacing, the global line order.
-- Wording of status messages and tooltips; key bindings beyond `+` / `−` / `0`.
+- Wording of status messages and tooltips; key bindings beyond `+` / `−` / `0` (M10 adds `l`).
 - `jiff` or `chrono`; the `lru` crate or a hand-rolled LRU.
 - Names of types and functions — the plan suggests some so milestones can refer to each other.
 

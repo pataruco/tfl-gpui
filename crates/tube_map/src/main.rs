@@ -1,7 +1,7 @@
 //! A live map of London Underground trains, built with GPUI.
 //!
-//! Draws the network and station names, lets you pan and zoom, and shows live trains polled
-//! from TfL.
+//! Draws the network and station names, lets you pan and zoom, shows live trains polled from
+//! TfL, and lists the lines with their live status in a panel where each can be hidden.
 
 mod hover;
 mod live;
@@ -11,6 +11,7 @@ mod names_view;
 mod network_layer;
 mod network_view;
 mod overlay;
+mod panel;
 mod trains_layer;
 
 use gpui::{

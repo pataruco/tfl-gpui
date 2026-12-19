@@ -5,7 +5,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use serde::{Deserialize, Deserializer};
 
-use crate::{DataError, Line, TflError};
+use crate::{DataError, Line, LineStatusEntry, TflError};
 
 /// One arrival prediction from `/Line/{ids}/Arrivals`: a train expected at a station.
 ///
@@ -195,6 +195,17 @@ impl Client {
     pub fn arrivals(&self, lines: &[Line]) -> Result<Vec<Prediction>, TflError> {
         let ids: Vec<&str> = lines.iter().map(|line| line.id()).collect();
         self.get_json(&format!("/Line/{}/Arrivals", ids.join(",")))
+    }
+
+    /// Fetches every Tube line's current status (`/Line/Mode/tube/Status`), about 1.3 KB
+    /// gzipped.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TflError`] if the request fails or the response isn't a list of line
+    /// statuses.
+    pub fn line_status(&self) -> Result<Vec<LineStatusEntry>, TflError> {
+        self.get_json("/Line/Mode/tube/Status")
     }
 
     fn get_json<T: serde::de::DeserializeOwned>(&self, path: &str) -> Result<T, TflError> {

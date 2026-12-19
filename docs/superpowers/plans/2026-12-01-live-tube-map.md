@@ -678,6 +678,17 @@ styles · Rust distance to a segment, `Option` chaining.
 
 **You'll see:** a side panel listing the 11 lines with a colour swatch, live status ("Good Service",
 "Minor Delays", …) and a show/hide toggle; hiding a line hides its trains and re-lays out the strands.
+
+> **As built.** The spec's "Line panel" section is the reference. Differences from this task:
+> - `Geometry::set_visible` (run on a background thread, newest rebuild wins) replaces the
+>   `Strands::build` / `Geometry::set_strands` interface below, which never existed.
+> - `worst_is_lowest` was wrong: TfL codes aren't ordered by badness (20 "Service Closed" would beat
+>   10 "Good Service"). `status::badness` ranks them and `status::worst` returns
+>   `BTreeMap<Line, LineState>` with every reason. The wire types live in `status.rs`, not `tfl.rs`.
+> - No `uniform_list`: 11 rows in a scrollable div are enough.
+> - Also fixed: same-name twins are worked out only among stations with a capsule, and a shown train
+>   on a hidden line's track rides another visible line between the same stations.
+
 **Learn:** GPUI flex layout, stateful elements (`.id()`), `on_click`, hover styles, `uniform_list`, a
 second poll loop · Rust `BTreeMap`, `Ord` on enums.
 **Read:** `examples/uniform_list.rs`, `examples/list_example.rs`.
