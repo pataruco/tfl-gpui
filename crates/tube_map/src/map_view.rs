@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use gpui::{
     AnyView, App, Bounds, Entity, FocusHandle, KeyBinding, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels, Point, ScrollDelta, ScrollEvent,
-    StyleRefinement, Subscription, Task, Window, actions, canvas, div, prelude::*,
+    MouseExitEvent, MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels, Point, ScrollDelta,
+    ScrollEvent, StyleRefinement, Subscription, Task, Window, actions, canvas, div, prelude::*,
 };
 use jiff::Timestamp;
 use tube_core::{
@@ -15,9 +15,11 @@ use tube_core::{
     group_trains, match_trains, place,
 };
 
+use crate::hover::Hover;
 use crate::names_view::NamesView;
 use crate::network_layer::Theme;
 use crate::network_view::NetworkView;
+use crate::trains_layer::TrainSpots;
 use crate::{live, overlay, trains_layer};
 
 actions!(
@@ -93,6 +95,11 @@ pub struct MapView {
     names: Rc<NameIndex>,
     live: LiveState,
     trains: Rc<Vec<MovingTrain>>,
+    /// Where `trains` were on screen in the last frame rendered: painted, and hit-tested by
+    /// `hover` until the next frame.
+    spots: Rc<TrainSpots>,
+    /// The pointer and its tooltip (M9).
+    hover: Hover,
     /// Whether any part of the window is on screen; animation pauses when it isn't.
     visible: bool,
     camera: Rc<Cell<Camera>>,
@@ -149,6 +156,8 @@ impl MapView {
             names: Rc::new(names),
             live: LiveState::default(),
             trains: Rc::new(Vec::new()),
+            spots: Rc::default(),
+            hover: Hover::default(),
             visible: window.visibility().is_visible(),
             camera,
             network_view,
@@ -193,6 +202,8 @@ impl MapView {
             })
             .collect();
         self.trains = Rc::new(moving);
+        // The old spots index the old trains; the render this poll triggers computes new ones.
+        self.spots = Rc::default();
     }
 
     /// Whether animating is worth a frame: the window is visible and some train is moving.
@@ -203,6 +214,38 @@ impl MapView {
                     .as_ref()
                     .is_some_and(|motion| motion.is_moving(now))
             })
+    }
+
+    /// Checks the hover again at `now` with the trains where they were last drawn, on an
+    /// animation tick that draws no frame. Returns `true` if the tooltip changed (a countdown
+    /// ticked over, say), so the view needs to redraw.
+    pub fn refresh_hover(&mut self, now: Timestamp) -> bool {
+        self.visible && self.hover.cursor().is_some() && self.update_hover(now)
+    }
+
+    /// Checks again what the pointer is over. Returns `true` if the tooltip changed.
+    fn update_hover(&mut self, now: Timestamp) -> bool {
+        let origin = self.camera.get().origin;
+        self.hover
+            .refresh(&self.geometry, &self.trains, &self.spots, origin, now)
+    }
+
+    /// Moves the pointer to `cursor` (`None` hides the tooltip) and redraws if the tooltip
+    /// changed, or if it's showing and has to follow the pointer.
+    fn move_hover(&mut self, cursor: Option<Point<Pixels>>, cx: &mut Context<Self>) {
+        let moved = cursor != self.hover.cursor();
+        self.hover.set_cursor(cursor);
+        let changed = self.update_hover(Timestamp::now());
+        if changed || (moved && self.hover.tooltip().is_some()) {
+            cx.notify();
+        }
+    }
+
+    /// Records where a drag got to (`None`: the left button is up). While it's down no tooltip
+    /// shows, however the pointer or the map moves. Call [`Self::move_hover`] after.
+    fn set_drag(&mut self, from: Option<Point<Pixels>>) {
+        self.drag_from = from;
+        self.hover.set_pressed(from.is_some());
     }
 
     /// Applies `change` to the viewport (if the map has been painted yet) and redraws.
@@ -237,32 +280,47 @@ impl MapView {
 
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus_handle, cx);
+        // A press may start a drag: no tooltip until the button is up again.
+        self.set_drag(Some(event.position));
+        self.move_hover(Some(event.position), cx);
         if event.click_count == 2 {
             let anchor = self.to_map(event.position);
             self.change_viewport(cx, |v| v.zoom_around(anchor, DOUBLE_CLICK_ZOOM));
-        } else {
-            self.drag_from = Some(event.position);
         }
     }
 
     fn mouse_move(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
         if event.pressed_button != Some(MouseButton::Left) {
-            self.drag_from = None;
+            self.set_drag(None);
+            self.move_hover(Some(event.position), cx);
             return;
         }
-        if let Some(from) = self.drag_from.replace(event.position) {
+        let from = self.drag_from;
+        self.set_drag(Some(event.position));
+        self.move_hover(Some(event.position), cx);
+        if let Some(from) = from {
             let delta = event.position - from;
             self.change_viewport(cx, |v| v.pan_by(f64::from(delta.x), f64::from(delta.y)));
         }
     }
 
-    fn mouse_up(&mut self, _: &MouseUpEvent, _: &mut Window, _: &mut Context<Self>) {
-        self.drag_from = None;
+    /// The button may come up outside the window after a drag; `Hover` shows nothing there.
+    fn mouse_up(&mut self, event: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        self.set_drag(None);
+        self.move_hover(Some(event.position), cx);
+    }
+
+    /// The pointer left the window: hide the tooltip.
+    fn mouse_exit(&mut self, _: &MouseExitEvent, _: &mut Window, cx: &mut Context<Self>) {
+        self.set_drag(None);
+        self.move_hover(None, cx);
     }
 
     /// Mouse wheels (whole lines) zoom around the pointer; trackpads (pixels) pan, the way
     /// Apple Maps behaves. Pinch to zoom on a trackpad.
     fn scroll(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
+        // The frame this redraws checks the hover again under the moved map.
+        self.hover.set_cursor(Some(event.position));
         match event.delta {
             ScrollDelta::Lines(lines) => {
                 let anchor = self.to_map(event.position);
@@ -279,6 +337,7 @@ impl MapView {
     /// A pinch's `delta` is a fraction of magnification (0.1 = 10% bigger); zoom levels are
     /// powers of two, so the change in level is `log2(1 + delta)`.
     fn pinch(&mut self, event: &PinchEvent, _: &mut Window, cx: &mut Context<Self>) {
+        self.hover.set_cursor(Some(event.position));
         let anchor = self.to_map(event.position);
         let zoom = (1.0 + f64::from(event.delta)).log2();
         if zoom.is_finite() {
@@ -316,9 +375,27 @@ impl Render for MapView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::for_window(window);
         let now = Timestamp::now();
+        // Where every train is this frame, worked out once: painted below and hit-tested here.
+        // The map fills the window, so its bounds are the window's.
+        let window_bounds = Bounds::new(Point::default(), window.viewport_size());
+        self.spots = Rc::new(
+            resolve_viewport(&self.camera, self.geometry.network(), window_bounds)
+                .map_or_else(TrainSpots::default, |viewport| {
+                    TrainSpots::compute(&self.geometry, &self.trains, viewport, now)
+                }),
+        );
+        self.update_hover(now);
+        let tooltip = self
+            .hover
+            .tooltip()
+            .zip(self.hover.cursor())
+            .map(|(tooltip, cursor)| overlay::tooltip(tooltip, cursor, &theme));
+
         let geometry = Arc::clone(&self.geometry);
         let trains = Rc::clone(&self.trains);
+        let spots = Rc::clone(&self.spots);
         let camera = Rc::clone(&self.camera);
+        let mouse_exit = cx.listener(Self::mouse_exit);
         let status = overlay::status_bar(&self.live, self.trains.len(), now, &theme);
 
         div()
@@ -347,12 +424,24 @@ impl Render for MapView {
                 canvas(
                     |_, _, _| {},
                     move |bounds, (), window, _| {
-                        if let Some(viewport) =
-                            resolve_viewport(&camera, geometry.network(), bounds)
-                        {
-                            trains_layer::paint(
-                                &geometry, &trains, &viewport, bounds, &theme, now, window,
-                            );
+                        // Not the div's `on_mouse_exit`: that one is skipped when the last input
+                        // was a key press, which would leave the tooltip up.
+                        window.on_mouse_event(move |event: &MouseExitEvent, phase, window, cx| {
+                            if phase.bubble() {
+                                mouse_exit(event, window, cx);
+                            }
+                        });
+                        let Some(viewport) = resolve_viewport(&camera, geometry.network(), bounds)
+                        else {
+                            return;
+                        };
+                        // Normally the spots from `render` match; if the canvas isn't where
+                        // `render` assumed, work them out again rather than draw them wrong.
+                        if spots.viewport == Some(viewport) {
+                            trains_layer::paint(&trains, &spots, bounds, &theme, window);
+                        } else {
+                            let spots = TrainSpots::compute(&geometry, &trains, viewport, now);
+                            trains_layer::paint(&trains, &spots, bounds, &theme, window);
                         }
                     },
                 )
@@ -367,6 +456,7 @@ impl Render for MapView {
                 ),
             )
             .child(status)
+            .children(tooltip)
     }
 }
 
@@ -375,6 +465,8 @@ impl Render for MapView {
 /// whole network; afterwards it keeps centre and zoom and just adopts the new size.
 ///
 /// The network, train and name layers all call this with the same bounds, so they always agree.
+/// `MapView::render` calls it first with the window's bounds, which are the same because the map
+/// fills the window, to place and hit-test the trains before they're painted.
 pub fn resolve_viewport(
     camera: &Cell<Camera>,
     network: &Network,

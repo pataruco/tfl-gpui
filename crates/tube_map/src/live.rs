@@ -60,14 +60,16 @@ fn describe(error: &TflError) -> String {
 const FRAME_INTERVAL: Duration = Duration::from_millis(33);
 
 /// Starts the animation loop: every [`FRAME_INTERVAL`], redraw if the window is visible and
-/// some train is moving. Otherwise the loop just sleeps, so a hidden or idle map costs nothing
-/// to draw.
+/// some train is moving, or if the hover tooltip's text changed under a still pointer (M9).
+/// Otherwise the loop just sleeps, so a hidden or idle map costs nothing to draw.
 pub fn spawn_animator(cx: &mut Context<MapView>) -> Task<()> {
     cx.spawn(async move |this, cx| {
         loop {
             cx.background_executor().timer(FRAME_INTERVAL).await;
             let alive = this.update(cx, |view, cx| {
-                if view.needs_frame(Timestamp::now()) {
+                let now = Timestamp::now();
+                // A frame re-checks the hover itself, so only check here when there's none.
+                if view.needs_frame(now) || view.refresh_hover(now) {
                     cx.notify();
                 }
             });

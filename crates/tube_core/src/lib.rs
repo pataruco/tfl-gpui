@@ -5,6 +5,7 @@
 
 mod error;
 mod geo;
+mod hit;
 mod labels;
 mod line;
 mod location;
@@ -24,6 +25,7 @@ pub use geo::{
     LatLon, MAX_LATITUDE, MAX_ZOOM, MIN_ZOOM, ScreenPx, TILE_SIZE, Viewport, WorldPx, project,
     simplify, unproject,
 };
+pub use hit::{Countdown, DUE_BELOW_S, Hit, STATION_HIT_PX, TRAIN_HIT_PX, nearest};
 pub use labels::{
     CAPSULE_RADIUS, DUP_M, FONT_PX, LINE_HEIGHT, LabelParams, LabelSize, LabelSizes, LevelInput,
     MAX_LABEL_LEVEL, MIN_LABEL_LEVEL, PAD, Placed, Placement, S_MAX, Sector, Slot, StationInput,
@@ -32,7 +34,7 @@ pub use labels::{
 pub use line::Line;
 pub use location::{Location, parse_location};
 pub use motion::{EASE, Motion, match_trains};
-pub use names::{NameIndex, display_name, normalise};
+pub use names::{NameIndex, display_destination, display_name, normalise};
 pub use network::{Edge, Network, Station, StationId, parse_line_strings};
 pub use osm::{OsmRoute, OsmSnapshot, OsmStop, OsmWay, parse_full_relation, parse_route_ids};
 pub use paths::{Geometry, point_along};

@@ -56,7 +56,8 @@ pub struct Train {
     pub line: Line,
     /// TfL's train number (not unique on its own).
     pub vehicle_id: String,
-    /// Where it terminates, if TfL says.
+    /// Where it terminates, if TfL says. Falls back to TfL's `towards` text, which can be a
+    /// placeholder: use [`crate::display_destination`] to show it.
     pub destination: Option<String>,
     /// Where TfL says it is now.
     pub location: Location,
@@ -64,6 +65,20 @@ pub struct Train {
     pub prediction_ids: Vec<String>,
     /// Stations it's due at, soonest first; the first is its next stop.
     pub timeline: Vec<Stop>,
+}
+
+impl Train {
+    /// Returns the stop the train reaches next at `now`: the first in its timeline not yet
+    /// passed (one due exactly at `now` still counts). If every stop has passed, as when data is
+    /// stale, it's the last one, which the train is still heading for or standing at. `None` only
+    /// for an empty timeline.
+    #[must_use]
+    pub fn next_stop(&self, now: Timestamp) -> Option<&Stop> {
+        self.timeline
+            .iter()
+            .find(|stop| stop.eta >= now)
+            .or_else(|| self.timeline.last())
+    }
 }
 
 /// A position on the track: `progress` of the way from station `from` to station `to` along

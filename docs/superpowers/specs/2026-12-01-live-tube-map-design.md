@@ -492,6 +492,63 @@ light hold (HOLD = 6) and the repair step.
       (x0 + PAD, y0 + PAD), with line height FONT·1.25.
     - Skip labels whose box lies outside the canvas. A label at the edge is clipped, not moved.
 
+### Hover details
+Hit-tested by `tube_core::hit`, shown by the app's hover module and overlay (M9).
+
+1. **What shows.**
+   - A train: its line (name and colour swatch), its destination, and its next stop with the time
+     to it: "Next: Oxford Circus · 2 min".
+   - A station: its display name (station names rule 3) and the visible lines that stop there,
+     each with a swatch, in line order.
+   - The destination is a display name too: "Hammersmith (H&C Line)" shows as "Hammersmith".
+     TfL's placeholders ("Check Front of Train", "Out Of Service", "Circle Line") are not
+     destinations: that row is left out.
+2. **Hit rule.** Screen px, the cursor in map pixels.
+   - A train hits within TRAIN_HIT_PX = 8 px of its centre.
+   - A station hits within STATION_HIT_PX = 6 px of its capsule's centre segment, the segment
+     between the two ends `Geometry::capsule` gives. A dot has equal ends, so it is a point.
+   - Distance to a segment is to its nearest point: an end when the cursor lies beyond it.
+   - A hitting train wins over any station. Otherwise the hitting station wins. Nothing farther
+     counts.
+   - Among several trains, or several stations, the nearest wins. Equal distances go to the first
+     in input order, so the result is the same every time.
+   - A distance on the limit counts as a hit.
+3. **Next stop.** The first stop in the train's timeline whose arrival is not before now. A stop
+   due exactly now is still next. If every stop has passed (stale data), it is the last stop.
+4. **Time to it.** Worked out from the predicted arrival and the current time, so it stays right
+   between polls.
+   - Under 30 s, or negative (late or stale data): "due".
+   - Otherwise whole minutes, rounded to nearest, halves up, at least 1: 30–89 s is "1 min",
+     90–149 s is "2 min".
+   - Rounding, not flooring: the shown time is then within 30 s of the prediction either way, the
+     step TfL's data moves in. "1 min" follows "due" with no gap.
+5. **When it checks.**
+   - On every mouse move.
+   - On every frame the map renders (trains moved, or a pan or zoom). Trains move under a still
+     cursor, so the hit can change without a mouse move.
+   - On animation ticks that render nothing, so a countdown under a still cursor still changes.
+   - The view redraws only when the tooltip's content changes, or when a shown tooltip has to
+     follow the cursor.
+6. **Cost per frame.**
+   - Train positions are worked out once per frame, in `render`. The same points are painted and
+     hit-tested.
+   - Station capsules on screen are cached until the viewport changes.
+   - A check is one pass over the trains and one over the stations. It allocates only the
+     tooltip's text, and only when something is hit.
+7. **When it hides.**
+   - While the left button is down on the map (a drag may pan). It comes back on button up.
+     A double-click's second press, and a scroll or pinch with the button held, count too.
+   - When the pointer leaves the window, or a drag is released outside it.
+   - Over the status bar, which covers the map beneath it.
+8. **Placement.**
+   - `deferred(anchored().attach(cursor box, BottomRight).anchor(TopLeft))`, built in window
+     coordinates. The cursor box covers the macOS arrow, so the tooltip never hides what it
+     describes.
+   - It sits below and right of the pointer. Near a window edge it moves to the other side of the
+     box, and then snaps inside the window. It never clips.
+9. **Style.** Theme colours for background, border and text (light and dark). Extra-small text,
+   padding, rounded corners, a 1 px border and a medium shadow. The first line is semibold.
+
 ## Milestones
 
 Each milestone runs, shows something new and teaches one GPUI idea. Steps, tests and reading lists are

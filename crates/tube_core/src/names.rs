@@ -65,6 +65,25 @@ pub fn display_name(name: &str) -> String {
     name.trim().to_owned()
 }
 
+/// Texts TfL's `towards` field holds when it doesn't know where a train is going, or the train
+/// isn't in service. Compared ignoring case.
+const NOT_DESTINATIONS: &[&str] = &["Check Front of Train", "Out Of Service", "Circle Line"];
+
+/// Returns the destination to show for a train ([`crate::Train::destination`]), as a
+/// [`display_name`].
+///
+/// `None` if the text is blank or one of TfL's placeholders, such as `"Check Front of Train"`,
+/// which name no place.
+#[must_use]
+pub fn display_destination(destination: &str) -> Option<String> {
+    let name = destination.trim();
+    let known = !name.is_empty()
+        && !NOT_DESTINATIONS
+            .iter()
+            .any(|text| text.eq_ignore_ascii_case(name));
+    known.then(|| display_name(name))
+}
+
 /// Removes a bracketed qualifier: "Hammersmith (H&C Line)" → "Hammersmith".
 fn without_qualifier(name: &str) -> &str {
     name.find(" (").map_or(name, |i| &name[..i])
@@ -142,7 +161,26 @@ fn pick(candidates: &[(StationId, Vec<Line>)], line: Line) -> Option<StationId> 
 
 #[cfg(test)]
 mod tests {
-    use super::display_name;
+    use super::{display_destination, display_name};
+
+    #[test]
+    fn placeholder_destinations_are_dropped() {
+        for text in [
+            "Check Front of Train",
+            "CHECK FRONT OF TRAIN",
+            "Out Of Service",
+            "Circle Line",
+            " ",
+            "",
+        ] {
+            assert_eq!(display_destination(text), None, "{text:?}");
+        }
+        assert_eq!(display_destination("Brixton").as_deref(), Some("Brixton"));
+        assert_eq!(
+            display_destination("Hammersmith (H&C Line)").as_deref(),
+            Some("Hammersmith")
+        );
+    }
 
     #[test]
     fn display_names() {

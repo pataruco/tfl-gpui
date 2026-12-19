@@ -3,6 +3,7 @@
 //! Draws the network and station names, lets you pan and zoom, and shows live trains polled
 //! from TfL.
 
+mod hover;
 mod live;
 mod map_view;
 mod names_layer;

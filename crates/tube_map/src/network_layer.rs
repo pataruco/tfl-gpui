@@ -48,6 +48,12 @@ pub struct Theme {
     pub status_text: Hsla,
     /// Station names. Their box uses `background`, so this contrasts with it.
     pub label_text: Hsla,
+    /// Hover tooltip background (M9).
+    pub tooltip_background: Hsla,
+    /// Hover tooltip outline, and the outline of its line swatches.
+    pub tooltip_border: Hsla,
+    /// Hover tooltip text.
+    pub tooltip_text: Hsla,
 }
 
 impl Theme {
@@ -72,6 +78,9 @@ impl Theme {
             status_background: rgb(0x00FF_FFFF).into(),
             status_text: rgb(0x0040_4040).into(),
             label_text: rgb(0x001A_1A1A).into(),
+            tooltip_background: rgb(0x00FF_FFFF).into(),
+            tooltip_border: rgb(0x00C8_C8C8).into(),
+            tooltip_text: rgb(0x001A_1A1A).into(),
         }
     }
 
@@ -87,6 +96,9 @@ impl Theme {
             status_background: rgb(0x002B_2D31).into(),
             status_text: rgb(0x00C8_C8C8).into(),
             label_text: rgb(0x00E6_E6E6).into(),
+            tooltip_background: rgb(0x002B_2D31).into(),
+            tooltip_border: rgb(0x0055_5860).into(),
+            tooltip_text: rgb(0x00E6_E6E6).into(),
         }
     }
 }
