@@ -12,7 +12,7 @@ use std::time::Instant;
 
 use tube_core::strands::Vec2;
 use tube_core::{
-    Geometry, LabelParams, LabelSize, LevelInput, MAX_LABEL_LEVEL, MIN_LABEL_LEVEL, Network,
+    Geometry, LabelParams, LabelSize, LevelInput, Line, MAX_LABEL_LEVEL, MIN_LABEL_LEVEL, Network,
     Placed, Placement, S_MAX, Sector, StationId, display_name, hits_capsule, importance, order_key,
     overlap_interval,
 };
@@ -459,4 +459,76 @@ fn compute_time() {
     let elapsed = start.elapsed();
     println!("Placement::compute, all 4 levels: {elapsed:?}");
     assert_eq!(placement, data.placement);
+}
+
+// --- Hidden lines (M10) ---
+
+/// Places names with only `lines` shown.
+fn placed_with(lines: &[Line]) -> (Geometry, Placement) {
+    let mut geometry = DATA.geometry.clone();
+    geometry.set_visible(&lines.iter().copied().collect());
+    let placement = Placement::compute(&geometry, &DATA.sizes, &LabelParams::default());
+    (geometry, placement)
+}
+
+/// With only `lines` shown, `id` is named at every level and its twins are not.
+fn assert_twin_named(lines: &[Line], id: &str, name: &str) {
+    let (geometry, placement) = placed_with(lines);
+    let id = StationId::new(id);
+    for z in levels() {
+        let placed = placement.level(z);
+        assert!(
+            find(placed, &id).is_some(),
+            "{lines:?} z{z}: {name} not on {id:?}"
+        );
+        let same: Vec<&StationId> = placed
+            .iter()
+            .filter(|l| {
+                geometry
+                    .network()
+                    .station(&l.station)
+                    .is_some_and(|s| display_name(&s.name) == name)
+            })
+            .map(|l| &l.station)
+            .collect();
+        assert_eq!(same, vec![&id], "{lines:?} z{z}: one {name}");
+    }
+}
+
+#[test]
+fn twin_named_when_kept_twin_hidden() {
+    assert_twin_named(&[Line::Bakerloo], "940GZZLUERB", "Edgware Road");
+    assert_twin_named(&[Line::HammersmithCity], "940GZZLUPAH", "Paddington");
+    assert_twin_named(
+        &[Line::District, Line::Piccadilly],
+        "940GZZLUHSD",
+        "Hammersmith",
+    );
+}
+
+#[test]
+fn every_line_hidden() {
+    let (geometry, placement) = placed_with(&[]);
+    assert!(geometry.visible().is_empty());
+    for z in levels() {
+        assert_eq!(placement.level(z), [], "z{z}");
+        assert_eq!(
+            geometry.label_level(z, &DATA.sizes).stations.len(),
+            0,
+            "z{z}"
+        );
+    }
+}
+
+#[test]
+fn hidden_line_edges_left_out() {
+    let (geometry, _) = placed_with(&[Line::Victoria]);
+    let input = geometry.label_level(14, &DATA.sizes);
+    let victoria = geometry
+        .network()
+        .edges()
+        .iter()
+        .filter(|e| e.line == Line::Victoria)
+        .count();
+    assert_eq!(input.edges.len(), victoria);
 }

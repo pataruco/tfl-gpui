@@ -54,6 +54,18 @@ pub struct Theme {
     pub tooltip_border: Hsla,
     /// Hover tooltip text.
     pub tooltip_text: Hsla,
+    /// Line panel background (M10).
+    pub panel_background: Hsla,
+    /// Line panel's left edge, and the outline of its swatches and checkboxes.
+    pub panel_border: Hsla,
+    /// Line panel text: line names and statuses other than Good Service.
+    pub panel_text: Hsla,
+    /// Line panel secondary text: Good Service, and when the status was fetched.
+    pub panel_muted: Hsla,
+    /// A line panel row under the pointer.
+    pub row_hover: Hsla,
+    /// A line panel row while it's pressed.
+    pub row_pressed: Hsla,
 }
 
 impl Theme {
@@ -81,6 +93,12 @@ impl Theme {
             tooltip_background: rgb(0x00FF_FFFF).into(),
             tooltip_border: rgb(0x00C8_C8C8).into(),
             tooltip_text: rgb(0x001A_1A1A).into(),
+            panel_background: rgb(0x00FA_FAFA).into(),
+            panel_border: rgb(0x00D4_D4D4).into(),
+            panel_text: rgb(0x001A_1A1A).into(),
+            panel_muted: rgb(0x0066_6666).into(),
+            row_hover: rgb(0x00EC_ECEC).into(),
+            row_pressed: rgb(0x00DD_DDDD).into(),
         }
     }
 
@@ -99,6 +117,12 @@ impl Theme {
             tooltip_background: rgb(0x002B_2D31).into(),
             tooltip_border: rgb(0x0055_5860).into(),
             tooltip_text: rgb(0x00E6_E6E6).into(),
+            panel_background: rgb(0x0025_2629).into(),
+            panel_border: rgb(0x0040_4248).into(),
+            panel_text: rgb(0x00E6_E6E6).into(),
+            panel_muted: rgb(0x009A_9CA0).into(),
+            row_hover: rgb(0x0032_3438).into(),
+            row_pressed: rgb(0x003C_3E43).into(),
         }
     }
 }

@@ -15,6 +15,7 @@ mod network;
 mod osm;
 mod paths;
 mod snapshot;
+mod status;
 pub mod strands;
 mod tfl;
 mod track;
@@ -29,7 +30,8 @@ pub use hit::{Countdown, DUE_BELOW_S, Hit, STATION_HIT_PX, TRAIN_HIT_PX, nearest
 pub use labels::{
     CAPSULE_RADIUS, DUP_M, FONT_PX, LINE_HEIGHT, LabelParams, LabelSize, LabelSizes, LevelInput,
     MAX_LABEL_LEVEL, MIN_LABEL_LEVEL, PAD, Placed, Placement, S_MAX, Sector, Slot, StationInput,
-    StrandInput, hidden_twins, hits_capsule, importance, order_key, overlap_interval, place_level,
+    StrandInput, hidden_twins, hidden_twins_among, hits_capsule, importance, order_key,
+    overlap_interval, place_level,
 };
 pub use line::Line;
 pub use location::{Location, parse_location};
@@ -39,6 +41,10 @@ pub use network::{Edge, Network, Station, StationId, parse_line_strings};
 pub use osm::{OsmRoute, OsmSnapshot, OsmStop, OsmWay, parse_full_relation, parse_route_ids};
 pub use paths::{Geometry, point_along};
 pub use snapshot::{LiveState, LiveStatus, STALE_AFTER};
+pub use status::{
+    LineState, LineStatusEntry, STATUS_STALE_AFTER, StatusItem, StatusState, UNKNOWN_STATUS,
+    badness, parse_line_status, worst,
+};
 pub use strands::{
     Capsule, Corridor, CorridorId, Layout, Node, Piece, SLOT_ORDER, StrandLevel, StrandParams,
     StrandVertex, Topology, build_level, may_share, zoom_level,

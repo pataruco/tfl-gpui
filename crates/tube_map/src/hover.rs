@@ -104,7 +104,6 @@ impl Hover {
 
     /// Forgets the cached station capsules. Whatever changes the visible lines (M10) must call
     /// this, since capsules depend on them as well as on the viewport.
-    #[expect(dead_code, reason = "needed once lines can be hidden (M10)")]
     pub fn invalidate(&mut self) {
         self.stations = None;
     }
@@ -184,8 +183,9 @@ impl Hover {
     }
 }
 
-/// Whether `cursor` (map pixels) is on the part of the map the user can see: inside the window
-/// and not over the status bar, which covers the bottom of the map.
+/// Whether `cursor` (map pixels) is on the part of the map the user can see: inside the map
+/// (not off the window or over the line panel) and not over the status bar, which covers the
+/// bottom of the map.
 fn on_visible_map(cursor: ScreenPx, viewport: &Viewport) -> bool {
     let bottom = viewport.height - f64::from(STATUS_BAR_HEIGHT);
     (0.0..viewport.width).contains(&cursor.x) && (0.0..bottom).contains(&cursor.y)

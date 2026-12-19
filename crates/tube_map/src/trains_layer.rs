@@ -27,8 +27,11 @@ pub struct TrainSpots {
 }
 
 impl TrainSpots {
-    /// Works out where every train in `trains` is at `now` through `viewport`. Trains without
-    /// a motion, or whose stretch can't be drawn, are left out.
+    /// Works out where every train in `trains` is at `now` through `viewport`. Trains of hidden
+    /// lines, trains without a motion, and trains whose stretch can't be drawn are left out.
+    ///
+    /// A train is hidden by its own line, not by the track it's on: a District train on a
+    /// Circle fallback edge hides with the District.
     #[must_use]
     pub fn compute(
         geometry: &Geometry,
@@ -42,6 +45,9 @@ impl TrainSpots {
             trains: Vec::with_capacity(trains.len()),
         };
         for (i, moving) in trains.iter().enumerate() {
+            if !geometry.visible().contains(&moving.train.line) {
+                continue;
+            }
             let Some(motion) = &moving.motion else {
                 continue;
             };
@@ -77,5 +83,91 @@ pub fn paint(
             .border_widths(px(TRAIN_BORDER))
             .border_color(theme.train_border),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use tube_core::{LatLon, Line, Location, Motion, Network, StationId, TrackPos, Train};
+
+    use super::*;
+    use crate::NETWORK_JSON;
+
+    const GLOUCESTER_ROAD: &str = "940GZZLUGTR";
+    const SOUTH_KENSINGTON: &str = "940GZZLUSKS";
+
+    fn now() -> Timestamp {
+        "2026-12-01T12:00:00Z".parse().expect("valid timestamp")
+    }
+
+    /// A `line` train standing halfway along `track`'s edge from Gloucester Road to South
+    /// Kensington.
+    fn train(line: Line, track: Line, network: &Network) -> MovingTrain {
+        let train = Train {
+            line,
+            vehicle_id: "1".to_owned(),
+            destination: None,
+            location: Location::Unknown,
+            prediction_ids: Vec::new(),
+            timeline: Vec::new(),
+        };
+        let start = TrackPos {
+            line: track,
+            from: StationId::new(GLOUCESTER_ROAD),
+            to: StationId::new(SOUTH_KENSINGTON),
+            progress: 0.5,
+        };
+        let motion = Motion::new(start, now(), &train, network, 20.0);
+        MovingTrain {
+            train,
+            motion: Some(motion),
+        }
+    }
+
+    fn viewport() -> Viewport {
+        let corner = |d: f64| LatLon {
+            lat: 51.494 + d,
+            lon: -0.18 + d,
+        };
+        Viewport::fit(corner(-0.01), corner(0.01), 800.0, 600.0)
+    }
+
+    fn shown(geometry: &Geometry, trains: &[MovingTrain]) -> Vec<usize> {
+        TrainSpots::compute(geometry, trains, viewport(), now()).trains
+    }
+
+    #[test]
+    fn trains_of_hidden_lines_are_left_out() {
+        let network = Network::parse(NETWORK_JSON).expect("embedded network parses");
+        let mut geometry = Geometry::new(network.clone());
+        // A District train on Circle track (a fallback edge), and a Circle train.
+        let trains = [
+            train(Line::District, Line::Circle, &network),
+            train(Line::Circle, Line::Circle, &network),
+        ];
+        assert_eq!(shown(&geometry, &trains), vec![0, 1]);
+        let all_but = |hidden: Line| -> BTreeSet<Line> {
+            Line::ALL.into_iter().filter(|&l| l != hidden).collect()
+        };
+        geometry.set_visible(&all_but(Line::District));
+        assert_eq!(shown(&geometry, &trains), vec![1]);
+        geometry.set_visible(&BTreeSet::new());
+        assert_eq!(shown(&geometry, &trains), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn visible_train_on_hidden_track_is_still_drawn() {
+        let network = Network::parse(NETWORK_JSON).expect("embedded network parses");
+        let mut geometry = Geometry::new(network.clone());
+        // A Circle train placed on District track while District is hidden rides the Circle.
+        let trains = [train(Line::Circle, Line::District, &network)];
+        geometry.set_visible(&[Line::Circle].into());
+        let spots = TrainSpots::compute(&geometry, &trains, viewport(), now());
+        assert_eq!(spots.trains, vec![0]);
+        let circle = train(Line::Circle, Line::Circle, &network);
+        let own = TrainSpots::compute(&geometry, &[circle], viewport(), now());
+        assert_eq!(spots.points, own.points);
     }
 }

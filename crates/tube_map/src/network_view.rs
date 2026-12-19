@@ -6,7 +6,7 @@
 //!
 //! The strands and capsules it draws depend on the whole zoom level and on the visible lines.
 //! Every viewport change notifies this view, so crossing a whole zoom level always redraws it;
-//! whatever changes the visible lines (M10) must notify it too.
+//! [`NetworkView::set_geometry`] notifies it when the visible lines change (M10).
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -47,6 +47,13 @@ impl NetworkView {
             camera,
             _appearance: appearance,
         }
+    }
+
+    /// Draws the lines and stations of `geometry` from now on. Called when the visible lines
+    /// change (M10).
+    pub fn set_geometry(&mut self, geometry: Arc<Geometry>, cx: &mut Context<Self>) {
+        self.geometry = geometry;
+        cx.notify();
     }
 }
 

@@ -137,9 +137,22 @@ impl Geometry {
     }
 
     /// Returns where `pos` is in window pixels, or `None` if its stations aren't adjacent.
+    ///
+    /// If `pos.line` is hidden, the train is on borrowed track (a fallback edge of another
+    /// line): it's drawn on the first visible line, in [`Line`] order, that joins the same two
+    /// stations, or not at all if none does. Drawing and hit-testing both come through here, so
+    /// they agree.
     #[must_use]
     pub fn position(&self, pos: &TrackPos, viewport: &Viewport) -> Option<ScreenPx> {
-        let path = self.screen_path(pos.line, &pos.from, &pos.to, viewport);
+        let line = if self.visible.contains(&pos.line) {
+            pos.line
+        } else {
+            self.visible
+                .iter()
+                .copied()
+                .find(|&line| self.network.find_edge(line, &pos.from, &pos.to).is_some())?
+        };
+        let path = self.screen_path(line, &pos.from, &pos.to, viewport);
         (!path.is_empty()).then(|| point_along(&path, pos.progress))
     }
 

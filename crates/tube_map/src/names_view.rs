@@ -116,6 +116,13 @@ impl NamesView {
         self.placed_for = self.geometry.visible().clone();
         self.placing = spawn_placement(Arc::clone(&self.geometry), Arc::clone(&self.sizes), cx);
     }
+
+    /// Draws names for `geometry` from now on. Called when the visible lines change (M10); the
+    /// next render places the names again.
+    pub fn set_geometry(&mut self, geometry: Arc<Geometry>, cx: &mut Context<Self>) {
+        self.geometry = geometry;
+        cx.notify();
+    }
 }
 
 impl Render for NamesView {
