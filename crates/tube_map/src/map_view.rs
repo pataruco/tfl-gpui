@@ -21,6 +21,7 @@ use crate::names_view::NamesView;
 use crate::network_layer::Theme;
 use crate::network_view::NetworkView;
 use crate::panel::{self, PANEL_W};
+use crate::tile_layer::TileView;
 use crate::trains_layer::TrainSpots;
 use crate::{live, overlay, trains_layer};
 
@@ -34,7 +35,9 @@ actions!(
         /// Fits the whole network back into the map.
         ResetView,
         /// Shows or hides the line panel.
-        TogglePanel
+        TogglePanel,
+        /// Shows or hides the street map under the lines.
+        ToggleMap
     ]
 );
 
@@ -56,7 +59,7 @@ const DOUBLE_CLICK_ZOOM: f64 = 1.0;
 const ZOOM_PER_LINE: f64 = 0.5;
 
 /// Binds the map's keys: `=`/`+` zoom in, `-` zooms out, `0` resets (also with ⌘), `l` shows or
-/// hides the line panel.
+/// hides the line panel, `m` shows or hides the street map.
 pub fn bind_keys(cx: &mut App) {
     let context = Some(KEY_CONTEXT);
     cx.bind_keys([
@@ -69,6 +72,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("0", ResetView, context),
         KeyBinding::new("cmd-0", ResetView, context),
         KeyBinding::new("l", TogglePanel, context),
+        KeyBinding::new("m", ToggleMap, context),
     ]);
 }
 
@@ -95,6 +99,13 @@ pub struct Camera {
     origin: Point<Pixels>,
 }
 
+impl Camera {
+    /// The viewport last resolved, or `None` before the first paint and after a reset.
+    pub fn viewport(&self) -> Option<Viewport> {
+        self.viewport
+    }
+}
+
 /// The root view: the network and live trains drawn through a pannable, zoomable viewport.
 pub struct MapView {
     /// The network and its strands for the lines actually shown: `wanted_lines` once the last
@@ -109,6 +120,8 @@ pub struct MapView {
     status: StatusState,
     /// Whether the line panel is showing.
     panel_open: bool,
+    /// Whether the street map shows under the lines (M11). On at start; not remembered.
+    tiles_on: bool,
     names: Rc<NameIndex>,
     live: LiveState,
     trains: Rc<Vec<MovingTrain>>,
@@ -122,6 +135,8 @@ pub struct MapView {
     camera: Rc<Cell<Camera>>,
     /// The left button, and whether a press on the map is dragging it.
     drag: Drag,
+    /// OpenStreetMap street tiles under the lines, drawn once per view change or tile arrival.
+    tile_view: Entity<TileView>,
     /// Lines and stations, drawn once and reused until the view changes.
     network_view: Entity<NetworkView>,
     /// Station names, above the trains: drawn once per view change, never per animation frame.
@@ -164,6 +179,10 @@ impl MapView {
         let names = NameIndex::new(&network);
         let geometry = Arc::new(Geometry::new(network));
         let camera = Rc::new(Cell::new(Camera::default()));
+        let tile_view = {
+            let (geometry, camera) = (Arc::clone(&geometry), Rc::clone(&camera));
+            cx.new(|cx| TileView::new(geometry, camera, window, cx))
+        };
         let network_view = {
             let (geometry, camera) = (Arc::clone(&geometry), Rc::clone(&camera));
             cx.new(|cx| NetworkView::new(geometry, camera, window, cx))
@@ -179,6 +198,7 @@ impl MapView {
             rebuild_generation: 0,
             status: StatusState::default(),
             panel_open: true,
+            tiles_on: true,
             names: Rc::new(names),
             live: LiveState::default(),
             trains: Rc::new(Vec::new()),
@@ -186,6 +206,7 @@ impl MapView {
             hover: Hover::default(),
             visible: window.visibility().is_visible(),
             camera,
+            tile_view,
             network_view,
             names_view,
             drag: Drag::default(),
@@ -456,6 +477,20 @@ impl MapView {
         cx.notify();
     }
 
+    fn toggle_map(&mut self, _: &ToggleMap, _: &mut Window, cx: &mut Context<Self>) {
+        self.toggle_tiles(cx);
+    }
+
+    /// Shows the street map if it's hidden, hides it if it's shown (M11): the `m` key and the
+    /// status bar's "Map" switch.
+    pub fn toggle_tiles(&mut self, cx: &mut Context<Self>) {
+        self.tiles_on = !self.tiles_on;
+        let on = self.tiles_on;
+        self.tile_view
+            .update(cx, |view, cx| view.set_enabled(on, cx));
+        cx.notify();
+    }
+
     fn reset_view(&mut self, _: &ResetView, _: &mut Window, cx: &mut Context<Self>) {
         let mut camera = self.camera.get();
         camera.viewport = None;
@@ -463,9 +498,10 @@ impl MapView {
         self.redraw_network(cx);
     }
 
-    /// The viewport changed: the cached lines, stations and names must be drawn again, and so
-    /// must the trains between them.
+    /// The viewport changed: the cached tiles, lines, stations and names must be drawn again, and
+    /// so must the trains between them.
     fn redraw_network(&self, cx: &mut Context<Self>) {
+        self.tile_view.update(cx, |_, cx| cx.notify());
         self.network_view.update(cx, |_, cx| cx.notify());
         self.names_view.update(cx, |_, cx| cx.notify());
         cx.notify();
@@ -498,7 +534,7 @@ impl Render for MapView {
         let camera = Rc::clone(&self.camera);
         let mouse_exit = cx.listener(Self::mouse_exit);
         let shown = shown_trains(self.geometry.visible(), &self.trains).count();
-        let status = overlay::status_bar(&self.live, shown, now, &theme);
+        let status = overlay::status_bar(&self.live, shown, now, self.tiles_on, &theme, cx);
         let panel = self
             .panel_open
             .then(|| panel::line_panel(&self.wanted_lines, &self.status, now, &theme, cx));
@@ -514,6 +550,13 @@ impl Render for MapView {
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_scroll(cx.listener(Self::scroll))
             .on_pinch(cx.listener(Self::pinch))
+            .child(
+                // Street tiles at the bottom (M11), cached like the network above them.
+                div().absolute().size_full().child(
+                    AnyView::from(self.tile_view.clone())
+                        .cached(StyleRefinement::default().size_full()),
+                ),
+            )
             .child(
                 div().absolute().size_full().child(
                     AnyView::from(self.network_view.clone())
@@ -571,6 +614,7 @@ impl Render for MapView {
             .on_action(cx.listener(Self::zoom_out))
             .on_action(cx.listener(Self::reset_view))
             .on_action(cx.listener(Self::toggle_panel))
+            .on_action(cx.listener(Self::toggle_map))
             .child(map)
             .children(panel)
     }

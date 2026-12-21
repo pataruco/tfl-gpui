@@ -729,6 +729,31 @@ second poll loop · Rust `BTreeMap`, `Ord` on enums.
 
 ### Task M11: Street-map tiles
 
+> **As built.** The spec's "Street tiles" section is the reference. Differences from this task:
+> - `tiles::TileClient::new(user_agent)` with `fetch(&self, TileId, Option<&TileMeta>)` replaces
+>   `fetch_tile(…, user_agent)`: one long-lived agent instead of a TLS handshake per tile. Errors
+>   are `TileError` (`status()`, `retry_after()`, `is_busy()`, `url()`, `is_http()`,
+>   `is_not_png()`). The User-Agent is plain `tfl-gpui/0.1`.
+> - `TileId::parent` returns `Option<(TileId, (u32, u32))>` (`None` at zoom 0), and
+>   `TileId::ancestor(levels)` was added for placeholders further up.
+> - `TileMeta` stores `expires_at`, worked out once from `max-age` − `Age`, then `Expires`
+>   corrected by `Date`, then 7 days, instead of `max_age_s` and `expires`; the test rows below
+>   are rewritten against it. `TileMeta::revalidated` handles a 304.
+> - The fetch queue is a plain `tiles::FetchQueue` in `tube_core`, tested there: a started job is
+>   never cancelled (only tiles not yet started are dropped), so 4 is the real cap. Failures back
+>   off 30 s doubling to 10 min; a 429, 5xx or transport error also pauses the whole queue
+>   (`FetchQueue::back_off`, honouring `Retry-After`; jobs check `may_fetch`); a 403 or 418
+>   halts fetching for the session.
+> - The disk cache is one file per tile (`{z}/{x}/{y}.tile`: header, JSON metadata, PNG), written
+>   to a unique temporary name and renamed; damaged entries count as missing. `DiskCache::prune`
+>   runs once at start-up.
+> - Tiles are decoded with `Image::to_image_data` on a background thread, not `use_render_image`
+>   (GPUI's asset cache never evicts). The LRU holds 128 tiles (`tiles::Lru`) and pins the tiles
+>   in view; placeholders use the nearest loaded ancestor, not only the parent.
+> - The tiles are a cached view of their own (`TileView`), not part of the network canvas. Dark
+>   mode lays the background at 55% over them. `m` toggles the map; the credit links to
+>   osm.org/copyright.
+
 **You'll see:** OSM tiles under the lines at every zoom, aligned; a map toggle in the status bar;
 "© OpenStreetMap contributors" whenever tiles show; a blurry parent tile while a sharp one loads.
 **Learn:** GPUI `Image::from_bytes`, `use_render_image` + `window.paint_image` inside a canvas, image

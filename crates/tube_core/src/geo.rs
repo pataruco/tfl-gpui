@@ -148,6 +148,151 @@ impl Viewport {
         let drifted = self.to_screen(under);
         self.pan_by(anchor.x - drifted.x, anchor.y - drifted.y);
     }
+
+    /// The zoom level of the street tiles drawn for this viewport: the whole part of the zoom.
+    ///
+    /// Rounding down means tiles are drawn at 1 to 2 times their size, so about 20 cover a
+    /// laptop window; rounding to nearest would need up to twice as many.
+    #[must_use]
+    pub fn tile_zoom(&self) -> u8 {
+        // Zoom is clamped to 10..=17 by every input path; the clamp only guards odd values.
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "clamped to 0..=30 first"
+        )]
+        let z = self.zoom.floor().clamp(0.0, MAX_TILE_ZOOM) as u8;
+        z
+    }
+
+    /// How much each tile is scaled when drawn: `2^(zoom − tile zoom)`, from 1 up to just under 2.
+    #[must_use]
+    pub fn tile_scale(&self) -> f64 {
+        (self.zoom - f64::from(self.tile_zoom())).exp2()
+    }
+
+    /// The tiles at [`Viewport::tile_zoom`] that cover the window, nearest the centre first.
+    ///
+    /// A tile whose edge lies exactly on the window's edge isn't included. Ties in distance are
+    /// broken by row, then column, so the order is stable.
+    #[must_use]
+    pub fn visible_tiles(&self) -> Vec<TileId> {
+        let z = self.tile_zoom();
+        let scale = self.tile_scale();
+        let c = project(self.center, f64::from(z));
+        let count = (f64::from(z)).exp2();
+        // `None` when the window lies wholly outside the world on this axis, for example when
+        // it is panned past the antimeridian.
+        let range = |middle: f64, extent: f64| {
+            let half = extent / (2.0 * scale);
+            let first = ((middle - half) / TILE_SIZE).floor().max(0.0);
+            let last = (((middle + half) / TILE_SIZE).ceil() - 1.0).min(count - 1.0);
+            if last < first {
+                return None;
+            }
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "0 <= first <= last < 2^z, and z is at most 30"
+            )]
+            let bounds = (first as u32, last as u32);
+            Some(bounds)
+        };
+        let (Some((x0, x1)), Some((y0, y1))) = (range(c.x, self.width), range(c.y, self.height))
+        else {
+            return Vec::new();
+        };
+        let mut tiles: Vec<(f64, TileId)> = (y0..=y1)
+            .flat_map(|y| (x0..=x1).map(move |x| TileId { z, x, y }))
+            .map(|id| {
+                let dx = (f64::from(id.x) + 0.5) * TILE_SIZE - c.x;
+                let dy = (f64::from(id.y) + 0.5) * TILE_SIZE - c.y;
+                (dx * dx + dy * dy, id)
+            })
+            .collect();
+        tiles.sort_by(|a, b| {
+            a.0.total_cmp(&b.0)
+                .then_with(|| (a.1.y, a.1.x).cmp(&(b.1.y, b.1.x)))
+        });
+        tiles.into_iter().map(|(_, id)| id).collect()
+    }
+
+    /// Where `tile` is drawn, in window pixels, for a tile at any zoom level.
+    ///
+    /// Each edge is rounded to a whole pixel on its own, so neighbouring tiles share their edge
+    /// exactly and no hairline seams show between them. A tile from a lower zoom level (a
+    /// blurry placeholder) gets the larger rectangle it covers.
+    #[must_use]
+    pub fn tile_rect(&self, tile: TileId) -> TileRect {
+        let c = project(self.center, self.zoom);
+        // One tile at `tile.z` is this many window pixels wide at the viewport's zoom.
+        let size = TILE_SIZE * (self.zoom - f64::from(tile.z)).exp2();
+        let left = f64::from(tile.x) * size - c.x + self.width / 2.0;
+        let top = f64::from(tile.y) * size - c.y + self.height / 2.0;
+        TileRect {
+            left: left.round(),
+            top: top.round(),
+            right: (left + size).round(),
+            bottom: (top + size).round(),
+        }
+    }
+}
+
+/// Highest tile zoom level the tile maths accepts; OSM serves up to 19, and `2^30` tiles still
+/// fit a `u32` index.
+const MAX_TILE_ZOOM: f64 = 30.0;
+
+/// One street-map tile: zoom level `z`, column `x` from the west, row `y` from the north, in
+/// the "slippy map" scheme OpenStreetMap uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct TileId {
+    /// Zoom level: the world is `2^z` tiles across.
+    pub z: u8,
+    /// Column, `0..2^z`, west to east.
+    pub x: u32,
+    /// Row, `0..2^z`, north to south.
+    pub y: u32,
+}
+
+impl TileId {
+    /// The tile one zoom level up that contains this one, and which quarter of it this is:
+    /// `(0, 0)` is the north-west quarter, `(1, 1)` the south-east. `None` at zoom 0.
+    #[must_use]
+    pub fn parent(self) -> Option<(Self, (u32, u32))> {
+        let parent = self.ancestor(1)?;
+        Some((parent, (self.x & 1, self.y & 1)))
+    }
+
+    /// The tile `levels` zoom levels up that contains this one (`0` gives the tile itself), or
+    /// `None` if that would be above zoom 0.
+    #[must_use]
+    pub fn ancestor(self, levels: u8) -> Option<Self> {
+        let z = self.z.checked_sub(levels)?;
+        Some(Self {
+            z,
+            x: self.x.checked_shr(u32::from(levels)).unwrap_or(0),
+            y: self.y.checked_shr(u32::from(levels)).unwrap_or(0),
+        })
+    }
+}
+
+impl fmt::Display for TileId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}/{}/{}", self.z, self.x, self.y)
+    }
+}
+
+/// A tile's rectangle in window pixels, each edge a whole pixel.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TileRect {
+    /// Left edge.
+    pub left: f64,
+    /// Top edge.
+    pub top: f64,
+    /// Right edge.
+    pub right: f64,
+    /// Bottom edge.
+    pub bottom: f64,
 }
 
 /// A WGS84 latitude/longitude pair in degrees.

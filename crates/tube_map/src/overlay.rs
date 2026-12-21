@@ -2,13 +2,14 @@
 //! licence requires) and the hover tooltip (M9).
 
 use gpui::{
-    Anchor, AnyElement, Bounds, FontWeight, Hsla, Pixels, Point, anchored, deferred, div, point,
-    prelude::*, px, rgb,
+    Anchor, AnyElement, Bounds, ClickEvent, Div, FontWeight, Hsla, MouseButton, Pixels, Point,
+    Stateful, anchored, deferred, div, point, prelude::*, px, rgb,
 };
 use jiff::Timestamp;
 use tube_core::{Line, LiveState, LiveStatus};
 
 use crate::hover::Tooltip;
+use crate::map_view::MapView;
 use crate::network_layer::Theme;
 
 /// Credits TfL's open-data terms require, word for word
@@ -16,9 +17,15 @@ use crate::network_layer::Theme;
 const TFL_CREDITS: &str = "Powered by TfL Open Data · Contains OS data © Crown copyright and \
                            database rights 2016 · Geomni UK Map data © and database rights [2019]";
 
-/// OpenStreetMap's ODbL attribution for the track curves (osm.org/copyright). It sits in its own
-/// element that never truncates, so it stays visible however narrow the window.
-const OSM_CREDIT: &str = "Track © OpenStreetMap contributors";
+/// OpenStreetMap's ODbL attribution for the track curves alone, when the street map is off. It
+/// sits in its own element that never truncates, so it stays visible however narrow the window.
+const OSM_TRACK_CREDIT: &str = "Track © OpenStreetMap contributors";
+
+/// OpenStreetMap's attribution while the street map shows: it covers the tiles and the track.
+const OSM_CREDIT: &str = "© OpenStreetMap contributors";
+
+/// Where the OSM credit leads when clicked: the licence and attribution page OSM asks for.
+const OSM_COPYRIGHT_URL: &str = "https://www.openstreetmap.org/copyright";
 
 /// Time zone the status bar shows times in: TfL's, whatever the Mac is set to.
 const LONDON: &str = "Europe/London";
@@ -27,8 +34,17 @@ const LONDON: &str = "Europe/London";
 /// above and below. Fixed, so [`crate::hover`] knows which part of the map the bar covers.
 pub const STATUS_BAR_HEIGHT: f32 = 28.0;
 
-/// Builds the status bar pinned to the bottom of the map.
-pub fn status_bar(live: &LiveState, trains: usize, now: Timestamp, theme: &Theme) -> AnyElement {
+/// Builds the status bar pinned to the bottom of the map: data freshness, the "Map" switch for
+/// the street tiles (`tiles_on` is its state), and the credits. The OSM credit opens OSM's
+/// copyright page.
+pub fn status_bar(
+    live: &LiveState,
+    trains: usize,
+    now: Timestamp,
+    tiles_on: bool,
+    theme: &Theme,
+    cx: &mut Context<MapView>,
+) -> AnyElement {
     let updated = live.fetched_at().map(|at| london_time(at, "%H:%M:%S"));
     let text = match (live.status(now), updated) {
         (LiveStatus::Fresh, Some(at)) => format!("Updated {at} · {trains} trains"),
@@ -53,9 +69,33 @@ pub fn status_bar(live: &LiveState, trains: usize, now: Timestamp, theme: &Theme
         .bg(theme.status_background)
         .text_color(theme.status_text)
         .child(div().flex_none().child(text))
+        .child(
+            link("map-toggle")
+                .child(if tiles_on { "Map: on" } else { "Map: off" })
+                .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.toggle_tiles(cx))),
+        )
         .child(div().flex_1().min_w_0().truncate().child(TFL_CREDITS))
-        .child(div().flex_none().child(OSM_CREDIT))
+        .child(
+            link("osm-credit")
+                .child(if tiles_on {
+                    OSM_CREDIT
+                } else {
+                    OSM_TRACK_CREDIT
+                })
+                .on_click(|_, _, cx| cx.open_url(OSM_COPYRIGHT_URL)),
+        )
         .into_any_element()
+}
+
+/// A clickable piece of the status bar that never truncates. A press on it stops there, so it
+/// doesn't also start a drag on the map or count towards a double-click zoom.
+fn link(id: &'static str) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex_none()
+        .cursor_pointer()
+        .hover(Styled::underline)
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
 }
 
 /// Formats `at` as London wall-clock time with `strftime` `format`, such as `"%H:%M:%S"`; falls
