@@ -29,11 +29,17 @@ const CAPSULE_INNER: f32 = 4.0;
 /// draws nothing.
 const DOT_LENGTH: f64 = 0.01;
 
+/// How much of the dark background is laid over the street tiles in dark mode: OSM's tiles
+/// are light, and undimmed they would wash out the light halos and train outlines.
+const TILE_DIM_OPACITY: f32 = 0.55;
+
 /// Colours that depend on light or dark mode.
 #[derive(Debug, Clone, Copy)]
 pub struct Theme {
     /// Window background behind the map.
     pub background: Hsla,
+    /// Drawn over the street tiles to calm them, or `None` to show them as they are (M11).
+    pub tile_dim: Option<Hsla>,
     /// Halo under each line.
     pub casing: Hsla,
     /// Station capsule fill, drawn on top of its outline.
@@ -83,6 +89,7 @@ impl Theme {
     pub fn light() -> Self {
         Self {
             background: rgb(0x00F2_EFE9).into(),
+            tile_dim: None,
             casing: rgb(0x00FF_FFFF).into(),
             station_fill: rgb(0x00FF_FFFF).into(),
             station_border: rgb(0x001A_1A1A).into(),
@@ -107,6 +114,7 @@ impl Theme {
     pub fn dark() -> Self {
         Self {
             background: rgb(0x001E_1F22).into(),
+            tile_dim: Some(Hsla::from(rgb(0x001E_1F22)).opacity(TILE_DIM_OPACITY)),
             casing: rgb(0x00C8_C8C8).into(),
             station_fill: rgb(0x00FF_FFFF).into(),
             station_border: rgb(0x001A_1A1A).into(),

@@ -77,9 +77,10 @@ only.
   for delays; a dropped `Task` is cancelled.
 - Input: `on_scroll` (`ScrollDelta::Pixels` from trackpads, `Lines` from mouse wheels), `on_pinch`,
   `window.capture_pointer` for drags, hit-testing done by the app; overlays with `deferred(anchored()…)`.
-- Images: `Image::from_bytes(ImageFormat::Png, bytes)`; in a canvas, `use_render_image` +
-  `window.paint_image`. Automatic image-memory eviction was reported landing on main around 2026-12-01
-  (PR #67659); with an older pin, call `window.drop_image` when evicting a tile.
+- Images: `Image::from_bytes(ImageFormat::Png, bytes)`, decoded with `Image::to_image_data` on a
+  background thread, then drawn in a canvas with `window.paint_image`. `use_render_image` goes
+  through GPUI's asset cache, which never evicts, so it isn't used for tiles; an evicted tile is
+  freed with `cx.drop_image`. See Rules › Street tiles.
 - 47 examples live in `crates/gpui/examples`; the plan points at the relevant ones.
 
 **TfL Unified API**
@@ -124,9 +125,10 @@ trimmed result is committed as `data/osm/routes.json` and only refreshed on requ
 from TfL's (Central `#e42313` vs `#DC241F`) — keep TfL's.
 
 **OSM tiles** — `https://tile.openstreetmap.org/{z}/{x}/{y}.png`. Desktop apps are allowed with a
-distinct, stable User-Agent (app name and version, plus a contact of the builder's choosing); honour
-cache headers (keep at least 7 days if there are none); fetch only visible tiles; keep
-"© OpenStreetMap contributors" visible.
+distinct, stable User-Agent (app name and version; a contact is optional, and as built in M11 the
+app sends plain `tfl-gpui/0.1`); honour cache headers (keep at least 7 days if there are none); fetch
+only visible tiles; keep "© OpenStreetMap contributors" visible, linked to osm.org/copyright. The
+policy names no concurrency limit. See "Street tiles" under Rules.
 
 **Prior art** — traintimes' source: https://github.com/dracos/underground-live-map (`bin/fetch.py`
 places trains, `js/trains.js` animates them). Its client treats cumulative arrival times as leg
@@ -595,6 +597,60 @@ Lists the lines, their live status and a show/hide toggle (M10).
    UI thread, then the map, names and hover all switch to the result. Only the newest rebuild is
    used. Trains and the status bar's train count follow the lines actually drawn.
 
+### Street tiles
+OpenStreetMap's standard tiles under the lines (M11), within OSM's tile usage policy.
+
+1. **Source.** `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, kept in one constant
+   (`tiles::TILE_URL`). The User-Agent is exactly `tfl-gpui/0.1`: a distinct, stable app name and
+   version, with no contact address (the policy makes one optional). No Referer and no
+   `Cache-Control` or `Pragma` request headers. One long-lived HTTP agent with a 10 s timeout.
+2. **Which tiles.** Tile zoom is the whole part of the map zoom; tiles are drawn at
+   `2^(zoom − tile zoom)`, so about 20 cover a 1200 × 800 map. Only the tiles that cover the map
+   (the window less the panel) are wanted, nearest the centre first. Tiles under the status bar
+   count as in view. No look-ahead, no other zoom levels. Each tile edge is rounded to a whole
+   pixel on its own, so no seams show.
+3. **Fetching.** At most 4 tile jobs at once. When the view moves, wanted tiles not yet started are
+   dropped; a started job always finishes, so 4 is the true limit. A failed tile waits 30 s before
+   it's tried again, doubling to 10 minutes; a success resets it. A 429, a 5xx or no answer at
+   all also pauses every request to the server: 30 s, doubling with each pause in a row up to
+   10 minutes, or the `Retry-After` if longer (up to 1 hour). Busy answers during one pause count
+   once; tiles still come from disk meanwhile. A 403 or 418 means OSM has blocked the app: no
+   more requests that session (tiles still come from disk), and an error is logged. A failed
+   tile is retried only when the view next changes or another job ends. A view panned wholly off
+   the world (past ±180°) wants no tiles.
+4. **Freshness.** On each response, `expires_at` is worked out once: `max-age` less `Age` (never
+   below 0; `no-cache`/`no-store` count as 0); else `Expires` moved onto the local clock as
+   `now + (Expires − Date)` (or `Expires` as is with no `Date`; unreadable means expired); else 7
+   days. A short expiry is never raised (OSM sends about 27 hours). A stale tile is drawn at once,
+   then checked with `If-None-Match` (and `If-Modified-Since` if a `Last-Modified` was stored; OSM
+   sends none). A 304 keeps the PNG and refreshes the metadata, keeping the old ETag if the 304
+   leaves it out.
+5. **Disk cache.** `~/Library/Caches/tfl-gpui/tiles/{z}/{x}/{y}.tile`: one file per tile, a short
+   header, the metadata as JSON, then the PNG. Written to a unique temporary name and renamed, so
+   no half-written entry is ever read. An entry that can't be read or decoded is deleted and
+   fetched again. Once at start-up, off the UI thread, entries expired more than 30 days ago are
+   deleted, then the least recently fetched until the cache is under 200 MB. Without `HOME`, tiles
+   are kept in memory only.
+6. **Memory.** Decoding (`Image::from_bytes(…).to_image_data(…)`) runs on a background thread, never
+   through GPUI's asset cache, which doesn't evict. Up to 128 decoded tiles in an LRU; the tiles in
+   view and the ancestors drawn for them are never evicted. An evicted tile is freed with
+   `drop_image`.
+7. **Placeholders.** A tile not yet in memory is drawn as the matching part of the nearest
+   ancestor that is, blown up, up to 7 levels up. Ancestors are never fetched for this. With none,
+   the background shows. Offline, cached tiles (stale or not) and ancestors are drawn, with no
+   message.
+8. **Drawing.** A cached view of its own, below the network, redrawn only on a view change, a tile
+   arriving, the map toggle, light or dark mode, or a resize. Clipped to the map. In dark mode a
+   layer of the dark background at 55% opacity goes over the tiles so the light halos, train
+   outlines and labels keep their contrast; light mode shows the tiles as they are.
+9. **Toggle and credit.** The map is on at start and the choice isn't remembered. `m` or the
+   status bar's "Map: on / off" switch toggles it. Turning it off stops new loads, lets running jobs
+   finish and discards what they bring, and draws no tiles. The OSM credit reads
+   "© OpenStreetMap contributors" with the map on and "Track © OpenStreetMap contributors" with it
+   off. It never truncates, and clicking it opens https://www.openstreetmap.org/copyright. A press
+   on the switch or the credit doesn't reach the map, so it never starts a drag or a double-click
+   zoom.
+
 ## Milestones
 
 Each milestone runs, shows something new and teaches one GPUI idea. Steps, tests and reading lists are
@@ -629,7 +685,8 @@ outside the viewport.
   the status bar and panel.
 - Tunable constants: the "Approaching" progress, station dwell time, easing duration, frame rate
   (~30 fps), strand spacing, the global line order.
-- Wording of status messages and tooltips; key bindings beyond `+` / `−` / `0` (M10 adds `l`).
+- Wording of status messages and tooltips; key bindings beyond `+` / `−` / `0` (M10 adds `l`,
+  M11 adds `m`).
 - `jiff` or `chrono`; the `lru` crate or a hand-rolled LRU.
 - Names of types and functions — the plan suggests some so milestones can refer to each other.
 

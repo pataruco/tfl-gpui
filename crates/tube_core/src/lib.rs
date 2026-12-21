@@ -18,13 +18,14 @@ mod snapshot;
 mod status;
 pub mod strands;
 mod tfl;
+mod tiles;
 mod track;
 mod trains;
 
-pub use error::{DataError, TflError};
+pub use error::{DataError, TflError, TileError};
 pub use geo::{
-    LatLon, MAX_LATITUDE, MAX_ZOOM, MIN_ZOOM, ScreenPx, TILE_SIZE, Viewport, WorldPx, project,
-    simplify, unproject,
+    LatLon, MAX_LATITUDE, MAX_ZOOM, MIN_ZOOM, ScreenPx, TILE_SIZE, TileId, TileRect, Viewport,
+    WorldPx, project, simplify, unproject,
 };
 pub use hit::{Countdown, DUE_BELOW_S, Hit, STATION_HIT_PX, TRAIN_HIT_PX, nearest};
 pub use labels::{
@@ -52,6 +53,12 @@ pub use strands::{
 pub use tfl::{
     APP_KEY_ENV, Client, Direction, Prediction, RouteSequence, StopPoint, StopPointSequence,
     parse_predictions, parse_route_sequence,
+};
+pub use tiles::{
+    BACKOFF_MAX, BACKOFF_START, DEFAULT_TILE_LIFETIME, DISK_CACHE_MAX_BYTES, DiskCache,
+    FetchOutcome, FetchQueue, FetchResult, Freshness, Lru, MAX_IN_FLIGHT, PRUNE_EXPIRED_AFTER,
+    Pruned, RETRY_AFTER_MAX, TILE_URL, TileClient, TileMeta, freshness, is_png, parse_retry_after,
+    tile_url,
 };
 pub use track::{
     Curve, DETOUR_RATIO, DETOUR_STATION_M, EdgeReport, Fallback, MAX_SNAP_SHARE, Outcome,

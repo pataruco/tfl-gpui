@@ -12,6 +12,7 @@ mod network_layer;
 mod network_view;
 mod overlay;
 mod panel;
+mod tile_layer;
 mod trains_layer;
 
 use gpui::{
