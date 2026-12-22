@@ -11,15 +11,15 @@
 //!
 //! - rule 3, display names: [`crate::display_name`];
 //! - rule 4, importance and order: [`importance`], [`order_key`];
-//! - rule 5, same-name twins: [`hidden_twins`];
+//! - rule 5, one name per interchange complex and per same-name pair: [`hidden_twins`];
 //! - rules 6–13, one level: [`place_level`];
 //! - rules 14–15, all levels top-down: [`Placement::compute`].
 
 use std::cmp::Reverse;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::strands::Vec2;
-use crate::{Geometry, Line, Network, StationId, display_name, distance_m, zoom_level};
+use crate::{Geometry, Line, Network, Station, StationId, display_name, distance_m, zoom_level};
 
 #[cfg(test)]
 mod tests;
@@ -350,27 +350,60 @@ impl Placement {
     }
 }
 
-/// Returns `id`'s importance (rule 4): 10 per line, +10 for an interchange, +6 for a rail hub,
-/// +4 for a junction and +3 for a terminus. 0 for a station not in `network`.
+/// Returns `id`'s importance (rule 4), counted over its whole interchange complex.
+///
+/// That is 10 per line stopping anywhere in the complex ([`Network::hub_of`]), +10 for an
+/// interchange, +6 for a rail hub, +4 for a junction and +3 for a terminus. A station with no
+/// hub counts alone. 0 for a station not in `network`.
+///
+/// So the Tube's Stratford counts the Elizabeth line and the Mildmay too, and every station of
+/// one complex has the same importance.
 #[must_use]
 pub fn importance(network: &Network, id: &StationId) -> u32 {
-    let Some(station) = network.station(id) else {
+    score(network, &network.hub_of(id))
+}
+
+/// What a complex's stations are sorted by, ascending: the one that carries the name first
+/// (rule 5).
+type BearerKey<'a> = (Reverse<u32>, Option<Line>, String, &'a StationId);
+
+/// What same-name stations outside a complex are sorted by, ascending: the one that keeps the
+/// name first (rule 5).
+type TwinKey<'a> = (Reverse<u32>, Option<Line>, &'a StationId);
+
+/// Importance of `stations` taken as one place (rule 4): see [`importance`].
+fn score(network: &Network, stations: &[&Station]) -> u32 {
+    if stations.is_empty() {
         return 0;
-    };
-    let lines = u32::try_from(station.lines.len()).unwrap_or(u32::MAX);
+    }
+    let lines: BTreeSet<Line> = stations
+        .iter()
+        .flat_map(|s| s.lines.iter().copied())
+        .collect();
+    let lines = u32::try_from(lines.len()).unwrap_or(u32::MAX);
     let mut junction = false;
     let mut terminus = false;
-    for line in Line::ALL {
-        let distinct: BTreeSet<&StationId> = network.neighbours(line, id).iter().collect();
-        junction |= distinct.len() >= 3;
-        terminus |= distinct.len() == 1;
+    let mut hub = false;
+    for station in stations {
+        for line in Line::ALL {
+            let distinct: BTreeSet<&StationId> =
+                network.neighbours(line, &station.id).iter().collect();
+            junction |= distinct.len() >= 3;
+            terminus |= distinct.len() == 1;
+        }
+        hub |= RAIL_HUBS.contains(&display_name(&station.name).as_str());
     }
-    let hub = RAIL_HUBS.contains(&display_name(&station.name).as_str());
     10 * lines
         + if lines >= 2 { 10 } else { 0 }
         + if hub { 6 } else { 0 }
         + if junction { 4 } else { 0 }
         + if terminus { 3 } else { 0 }
+}
+
+/// The importance of `station` alone, leaving its complex out: which station of a complex
+/// carries the complex's name (rule 5).
+fn own_importance(network: &Network, station: &Station) -> u32 {
+    score(network, &[station])
 }
 
 /// Returns the key stations are placed in, ascending: most important first, then by display
@@ -384,8 +417,19 @@ pub fn order_key<'a>(
     (Reverse(importance), name, id)
 }
 
-/// Returns the stations that get no label because a station with the same display name, first
-/// in [`order_key`], is less than `dup_m` metres away (rule 5).
+/// Returns the stations that get no label (rule 5): one name per interchange complex, and one
+/// per same-name pair outside them.
+///
+/// 1. In each complex ([`Station::hub`]) only one station is named: the most important on its
+///    own (the station alone, not the complex); on a tie, the one whose first line comes first
+///    in [`Line`] order (so the Tube before the Elizabeth line and the Overground); then by
+///    display name and id. So the Tube's Liverpool Street names its complex, and the Tube's
+///    Canary Wharf (one line, like the Elizabeth line's) names its own.
+/// 2. Among the rest, a station whose display name a station before it shares less than
+///    `dup_m` metres away gets no name either. Stations go by importance; on a tie, by first
+///    line in [`Line`] order as in step 1 (so the Central's Bethnal Green keeps its name and
+///    the Weaver's, 463 m away, loses it); then by id. This is the rule for stations with no
+///    hub, such as the Bakerloo's and the Circle's Edgware Road.
 #[must_use]
 pub fn hidden_twins(network: &Network, dup_m: f64) -> BTreeSet<StationId> {
     hidden_twins_among(network, |_| true, dup_m)
@@ -401,22 +445,44 @@ pub fn hidden_twins_among(
     among: impl Fn(&StationId) -> bool,
     dup_m: f64,
 ) -> BTreeSet<StationId> {
-    let mut groups: HashMap<String, Vec<(u32, &StationId)>> = HashMap::new();
-    for station in network.stations().iter().filter(|s| among(&s.id)) {
+    let candidates: Vec<&Station> = network.stations().iter().filter(|s| among(&s.id)).collect();
+    let mut hidden = BTreeSet::new();
+    let mut hubs: BTreeMap<&str, Vec<BearerKey>> = BTreeMap::new();
+    for station in &candidates {
+        if let Some(hub) = &station.hub {
+            hubs.entry(hub).or_default().push((
+                Reverse(own_importance(network, station)),
+                station.lines.iter().copied().min(),
+                display_name(&station.name),
+                &station.id,
+            ));
+        }
+    }
+    for mut members in hubs.into_values() {
+        members.sort();
+        hidden.extend(members.iter().skip(1).map(|m| m.3.clone()));
+    }
+
+    let mut groups: HashMap<String, Vec<TwinKey>> = HashMap::new();
+    for station in candidates.iter().filter(|s| !hidden.contains(&s.id)) {
         groups
             .entry(display_name(&station.name))
             .or_default()
-            .push((importance(network, &station.id), &station.id));
+            .push((
+                Reverse(importance(network, &station.id)),
+                station.lines.iter().copied().min(),
+                &station.id,
+            ));
     }
-    let mut hidden = BTreeSet::new();
-    for (name, mut ids) in groups {
+    for mut ids in groups.into_values() {
         if ids.len() < 2 {
             continue;
         }
-        ids.sort_by(|a, b| order_key(a.0, &name, a.1).cmp(&order_key(b.0, &name, b.1)));
+        // Like a complex's bearer: the Tube wins a tie, not whichever id sorts first.
+        ids.sort();
         let pos = |id: &StationId| network.station(id).map(|s| s.pos);
-        for (i, &(_, a)) in ids.iter().enumerate() {
-            let near = ids[..i].iter().any(|&(_, b)| {
+        for (i, &(_, _, a)) in ids.iter().enumerate() {
+            let near = ids[..i].iter().any(|&(_, _, b)| {
                 !hidden.contains(b)
                     && matches!((pos(a), pos(b)), (Some(pa), Some(pb)) if distance_m(pa, pb) < dup_m)
             });

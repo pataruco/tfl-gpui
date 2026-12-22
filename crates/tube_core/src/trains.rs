@@ -3,13 +3,20 @@
 //! TfL publishes predictions, not positions: every train appears once per station it's heading
 //! for. [`group_trains`] works out which predictions belong to the same train, and [`place`]
 //! puts each train on the track using its `currentLocation` text and how soon it's due.
+//!
+//! The Elizabeth line and the Overground differ from the Tube in three ways, handled while
+//! grouping: their location text is always blank (so they're placed by time alone), they
+//! predict up to two hours ahead (so far predictions are dropped), and a train's predictions
+//! can run on into its next trip (so its timeline ends at the first long gap).
 
 use std::collections::{BTreeMap, HashMap};
 
 use jiff::Timestamp;
 
 use crate::location::normalise_location;
-use crate::{Line, Location, NameIndex, Network, Prediction, StationId, parse_location};
+use crate::network::everyday_name;
+use crate::track::distance_m;
+use crate::{Line, Location, Mode, NameIndex, Network, Prediction, StationId, parse_location};
 
 /// Seconds-to-arrival above which a "Between" train is assumed to be on a long stretch of track
 /// (from traintimes.org.uk's placement rules). Below it, the stretch is assumed to take
@@ -39,6 +46,20 @@ const NEAR_DUPLICATE_WINDOW_S: f64 = 60.0;
 /// Smaller gaps are one train reported twice: at termini TfL lists both platforms, about a
 /// minute apart. Two real trains with the same id and destination are many minutes apart.
 const TWO_TRAINS_GAP_S: f64 = 180.0;
+
+/// How far ahead, in seconds, an Elizabeth line or Overground prediction may be and still count.
+///
+/// These lines predict up to two hours ahead; a train whose next stop is further off than this
+/// hasn't set out yet, and would only sit parked short of that stop. The Tube's own predictions
+/// end at about this horizon, so it keeps them all.
+pub const RAIL_HORIZON_S: i64 = 1800;
+
+/// The longest gap, in seconds, between consecutive stops of an Elizabeth line or Overground
+/// train.
+///
+/// After a longer gap the same train is on its next trip (an Elizabeth line train due in 10 s
+/// and next in 88 min), so its timeline ends there.
+pub const TRIP_GAP_S: f64 = 900.0;
 
 /// A station a train is due at, and when.
 #[derive(Debug, Clone, PartialEq)]
@@ -117,6 +138,13 @@ pub fn progress_after_leaving(tts: f64) -> f64 {
 struct Record<'a> {
     prediction: &'a Prediction,
     lines: Vec<Line>,
+    /// The network station the prediction is for ([`station_of`]).
+    station: StationId,
+    /// The lines in `lines` that stop at the prediction's own id, not only at a station it is
+    /// read as ([`Network::resolve`]). They win a tied line vote.
+    own_lines: Vec<Line>,
+    /// The grouping key for where the train terminates ([`destination_key`]).
+    destination: String,
 }
 
 /// Groups predictions into trains (see the design's "Grouping" rules).
@@ -129,30 +157,53 @@ struct Record<'a> {
 ///      sharing an id, and splits by location.
 /// 3. Two groups with the same id due at the same station within a minute merge.
 /// 4. Each train keeps its earliest prediction per station; its line is the one most of its
-///    predictions were listed under, and its location is its next stop's location text.
+///    predictions were listed under (on a tie, the one with more of them at its own station
+///    ids), and its location is its next stop's location text.
+///
+/// Station ids are read as `network` knows them ([`Network::resolve`]): the Elizabeth line's
+/// predictions at the Overground's Whitechapel id count at its own Whitechapel, and the
+/// Lioness's at Kenton count at the station it shares with the Bakerloo. Elizabeth line
+/// predictions at platform A or B of Paddington's or Liverpool Street's main-line id count at the
+/// core station ([`Network::core_platform`]), where TfL lists the same train too. An id
+/// `network` doesn't place on the line stays as it is.
+///
+/// Elizabeth line and Overground predictions more than [`RAIL_HORIZON_S`] ahead are dropped
+/// first, and each of their trains' stops end at the first gap longer than [`TRIP_GAP_S`]. The
+/// Tube's predictions are all kept.
 ///
 /// Predictions for lines this app doesn't know are skipped.
 #[must_use]
-pub fn group_trains(predictions: &[Prediction]) -> Vec<Train> {
+pub fn group_trains(predictions: &[Prediction], network: &Network) -> Vec<Train> {
     let mut records: Vec<Record<'_>> = Vec::new();
     let mut seen: HashMap<(&str, &str, Timestamp), usize> = HashMap::new();
     for prediction in predictions {
         let Some(line) = Line::from_id(&prediction.line_id) else {
             continue;
         };
+        if beyond_horizon(prediction, line) {
+            continue;
+        }
         let key = (
             prediction.vehicle_id.as_str(),
             prediction.naptan_id.as_str(),
             prediction.expected_arrival,
         );
-        if let Some(&i) = seen.get(&key) {
-            records[i].lines.push(line);
-        } else {
-            seen.insert(key, records.len());
+        let own = network
+            .station(&StationId::new(prediction.naptan_id.as_str()))
+            .is_some_and(|s| s.lines.contains(&line));
+        let i = *seen.entry(key).or_insert_with(|| {
             records.push(Record {
                 prediction,
-                lines: vec![line],
+                lines: Vec::new(),
+                station: station_of(network, line, prediction),
+                own_lines: Vec::new(),
+                destination: destination_key(network, line, prediction),
             });
+            records.len() - 1
+        });
+        records[i].lines.push(line);
+        if own {
+            records[i].own_lines.push(line);
         }
     }
 
@@ -166,7 +217,7 @@ pub fn group_trains(predictions: &[Prediction]) -> Vec<Train> {
             String::new()
         };
         groups
-            .entry((p.vehicle_id.clone(), destination_key(p), location))
+            .entry((p.vehicle_id.clone(), record.destination.clone(), location))
             .or_default()
             .push(record);
     }
@@ -199,23 +250,32 @@ pub fn group_trains(predictions: &[Prediction]) -> Vec<Train> {
 
 fn build_train(vehicle_id: String, mut members: Vec<&Record<'_>>) -> Train {
     members.sort_by_key(|r| r.prediction.expected_arrival);
-    let mut votes: BTreeMap<Line, usize> = BTreeMap::new();
+    if is_rail(members[0].lines[0]) {
+        end_at_trip_gap(&mut members);
+    }
+    // Per line: (predictions listed under it, of which at its own station id).
+    let mut votes: BTreeMap<Line, (usize, usize)> = BTreeMap::new();
     let mut timeline: Vec<Stop> = Vec::new();
     let mut prediction_ids = Vec::new();
     for record in &members {
         for line in &record.lines {
-            *votes.entry(*line).or_default() += 1;
+            votes.entry(*line).or_default().0 += 1;
+        }
+        for line in &record.own_lines {
+            votes.entry(*line).or_default().1 += 1;
         }
         let p = record.prediction;
         prediction_ids.push(p.id.clone());
-        if !timeline.iter().any(|s| s.station.as_str() == p.naptan_id) {
+        if !timeline.iter().any(|s| s.station == record.station) {
             timeline.push(Stop {
-                station: StationId::new(&p.naptan_id),
+                station: record.station.clone(),
                 eta: p.expected_arrival,
             });
         }
     }
-    // Most votes wins; ties go to the line that sorts first, so the result is deterministic.
+    // Most votes wins. On a tie, the line with more predictions at its own station ids: TfL
+    // lists a Windrush train's Clapham Junction arrival under the Mildmay too, at the Mildmay's
+    // other id there. Then the line that sorts first, so the result is deterministic.
     let line = votes
         .iter()
         .max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0)))
@@ -267,6 +327,57 @@ fn merge_near_duplicates(trains: &mut Vec<Train>) {
     *trains = kept;
 }
 
+/// True for the lines whose predictions reach far ahead and run on into a train's next trip:
+/// the Elizabeth line and the Overground.
+fn is_rail(line: Line) -> bool {
+    line.mode() != Mode::Tube
+}
+
+/// True if `prediction`, listed under `line`, is an Elizabeth line or Overground prediction more
+/// than [`RAIL_HORIZON_S`] ahead.
+fn beyond_horizon(prediction: &Prediction, line: Line) -> bool {
+    is_rail(line)
+        && prediction
+            .time_to_station
+            .is_some_and(|tts| tts > RAIL_HORIZON_S)
+}
+
+/// Drops every member from the first gap longer than [`TRIP_GAP_S`] on; `members` is sorted by
+/// time.
+fn end_at_trip_gap(members: &mut Vec<&Record<'_>>) {
+    let gap = members.windows(2).position(|pair| {
+        let (a, b) = (pair[0].prediction, pair[1].prediction);
+        b.expected_arrival
+            .duration_since(a.expected_arrival)
+            .as_secs_f64()
+            > TRIP_GAP_S
+    });
+    if let Some(i) = gap {
+        members.truncate(i + 1);
+    }
+}
+
+/// The id of the network station `prediction`, listed under `line`, is for: the core station
+/// for an Elizabeth line core platform listed under a main-line terminus
+/// ([`Network::core_platform`]), else [`resolved`].
+fn station_of(network: &Network, line: Line, prediction: &Prediction) -> StationId {
+    Network::core_platform(&prediction.naptan_id, prediction.platform_name.as_deref())
+        .and_then(|core| network.resolve(line, core))
+        .map_or_else(
+            || resolved(network, line, &prediction.naptan_id),
+            |station| station.id.clone(),
+        )
+}
+
+/// The id of the station of `line` that TfL's `id` means ([`Network::resolve`]), or `id` itself
+/// if `network` doesn't place it on `line` (TfL sometimes lists a Tube train under the wrong
+/// sub-surface line).
+fn resolved(network: &Network, line: Line, id: &str) -> StationId {
+    network
+        .resolve(line, id)
+        .map_or_else(|| StationId::new(id), |station| station.id.clone())
+}
+
 /// TfL's placeholder train ids: "000" (and blank) stand for many unrelated trains.
 fn is_dummy_id(vehicle_id: &str) -> bool {
     vehicle_id.is_empty() || vehicle_id.chars().all(|c| c == '0')
@@ -283,7 +394,7 @@ fn lists_a_station_twice(members: &[&Record<'_>]) -> bool {
     let mut first_eta: HashMap<&str, Timestamp> = HashMap::new();
     members.iter().any(|record| {
         let p = record.prediction;
-        match first_eta.insert(p.naptan_id.as_str(), p.expected_arrival) {
+        match first_eta.insert(record.station.as_str(), p.expected_arrival) {
             Some(other) => {
                 p.expected_arrival.duration_since(other).as_secs_f64().abs() >= TWO_TRAINS_GAP_S
             }
@@ -293,17 +404,15 @@ fn lists_a_station_twice(members: &[&Record<'_>]) -> bool {
 }
 
 /// The destination part of a train's grouping key: whatever TfL gives, in order of reliability.
-fn destination_key(p: &Prediction) -> String {
+/// A destination id is read as `network` knows it, so the Windrush's `910GNWCRELL` and
+/// `9100NWCRELL1` are one New Cross.
+fn destination_key(network: &Network, line: Line, p: &Prediction) -> String {
     p.destination_naptan_id
-        .clone()
+        .as_deref()
+        .map(|id| resolved(network, line, id).as_str().to_owned())
         .or_else(|| p.destination_name.clone())
         .or_else(|| p.towards.clone())
         .unwrap_or_default()
-}
-
-/// Drops TfL's " Underground Station" suffix.
-fn everyday_name(name: &str) -> &str {
-    name.strip_suffix(" Underground Station").unwrap_or(name)
 }
 
 /// Estimates where `train` is at `now` (see the design's "Placing a train" rules).
@@ -417,6 +526,10 @@ fn edge_line(network: &Network, preferred: Line, a: &StationId, b: &StationId) -
 }
 
 /// The station a train reaches `s1` from: a neighbour of `s1` that isn't where it goes next.
+///
+/// When the next stop `s2` isn't a neighbour (a rail train running fast past some stations, such
+/// as an Elizabeth line train from Paddington's core platforms to Ealing Broadway), it's the
+/// neighbour farthest from `s2`, so the train isn't drawn coming from the side it's heading to.
 fn previous_station(
     network: &Network,
     line: Line,
@@ -424,11 +537,21 @@ fn previous_station(
     s2: Option<&StationId>,
 ) -> Option<(Line, StationId)> {
     let others = network.station(s1).map_or_default(|s| s.lines.clone());
+    let s2_pos = s2.and_then(|id| network.station(id)).map(|s| s.pos);
     std::iter::once(line).chain(others).find_map(|line| {
-        network
-            .neighbours(line, s1)
-            .iter()
-            .find(|n| Some(*n) != s2)
-            .map(|n| (line, n.clone()))
+        let neighbours = network.neighbours(line, s1);
+        let far_from_next = s2_pos.filter(|_| !s2.is_some_and(|s2| neighbours.contains(s2)));
+        let from = match far_from_next {
+            Some(next) => neighbours.iter().max_by(|a, b| {
+                let away = |id: &StationId| {
+                    network
+                        .station(id)
+                        .map_or(f64::INFINITY, |s| distance_m(s.pos, next))
+                };
+                away(a).total_cmp(&away(b))
+            }),
+            None => neighbours.iter().find(|n| Some(*n) != s2),
+        };
+        from.map(|n| (line, n.clone()))
     })
 }

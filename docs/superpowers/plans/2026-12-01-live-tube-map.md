@@ -804,6 +804,95 @@ memory and eviction, a bounded background fetch queue · Rust `std::fs`, HTTP ca
 
 ---
 
+### Task M12a: The Elizabeth line and the Overground
+
+> **As built.** The spec's "Interchanges and the Overground" section is the reference, with the
+> M12a notes under "Facts", "Side-by-side strands", "Station names", "Hover details" and "Line
+> panel". Claude implemented it (2026-12-22) in three stages; how each one went is below.
+> - **Lines.** `Line` gains `Elizabeth` and `Liberty`, `Lioness`, `Mildmay`, `Suffragette`,
+>   `Weaver`, `Windrush` after the Tube lines (`Line::ALL` has 18). New: `Mode` (`Tube`,
+>   `ElizabethLine`, `Overground`, with `id`, `name`, `osm_route` and `lines`),
+>   `Line::mode`, `Line::osm_ref` (`name` no longer claims to be the OSM ref),
+>   `Line::is_hollow` (the 6 Overground lines) and `Line::full_name` ("Elizabeth line", not
+>   "Elizabeth line line"). Colours are TfL's: Windrush shares the Central's red and Weaver the
+>   Metropolitan's maroon; the hollow style tells them apart.
+> - **Stations.** One station per NaPTAN id, with `Station::hub` from `topMostParentId`. The
+>   design said never to merge ids, but where an Overground line uses a Tube line's own platforms
+>   (Lioness and Bakerloo from Queen's Park to Harrow & Wealdstone, Mildmay and District from
+>   Gunnersbury to Richmond) two ids drew one line exactly over the other, since strands bundle
+>   only edges between the same two stations. `Network::same_station` maps those 13 rail ids,
+>   and Clapham Junction's second Mildmay id, onto one station. `Network::resolve(line, id)`
+>   turns arrivals ids into stations, with a 4-entry alias table checked against live captures.
+>   `Network::hub_of`, `hub_lines` and `hubs` group the complexes. 411 stations, 532 edges.
+> - **Build.** `osm::routes_query` asks for the Tube and the 7 new lines' `route=train` relations in
+>   one Overpass query; `osm::line_from_tags` replaces `line_from_ref`. `build_network` gained
+>   `--routes DIR` (cached route sequences) and `--overpass-answer FILE`, backs off between
+>   Overpass servers, and stops if a line gets no OSM route. No line needed new track-matching
+>   limits.
+> - **Strands.** Lioness–Bakerloo and Mildmay–District join `shares_track_with`; `SLOT_ORDER` has
+>   all 18 lines (Mildmay beside District, Lioness beside Bakerloo). Pinned strand counts were
+>   re-baselined; the Tube-only overlap budget stays 3.75 % and a new all-lines budget is 5.75 %.
+> - **Live data.** One arrivals URL for 18 ids; status from
+>   `/Line/Mode/tube,elizabeth-line,overground/Status`. `group_trains` takes the network to
+>   resolve ids, and for rail lines drops predictions beyond `RAIL_HORIZON_S` (1800 s) and cuts
+>   timelines at the first gap over `TRIP_GAP_S` (900 s). Tube trains group exactly as before.
+> - **Names.** `display_name` drops "(London)", the "London " of Euston, Liverpool Street and
+>   Paddington, and spells "Shepherd's Bush". `labels::importance` counts the whole complex, and
+>   `hidden_twins_among` names one station per complex (most important alone, the Tube on a
+>   tie) before the old same-name rule, which now only matters without a hub.
+> - **Drawing.** `network_layer::paint` strokes hollow lines first, colour then a 45 % middle in
+>   `Theme::hollow_fill` (background, or near-white / near-black over tiles, so `NetworkView`
+>   now knows whether tiles show). `Geometry::hub_connectors` (a minimum spanning tree over each
+>   complex's capsule centres, `hubs::hub_links`) gives the connectors, stroked with the capsules.
+>   The panel has mode headers and hollow swatches; hover lists the complex's visible lines.
+> - **Not done:** the DLR (M12b, which needs a train builder for predictions with no `vehicleId`).
+>   Connectors aren't hit-tested, and trains on hollow lines are ordinary coloured dots.
+
+**You'll see:** the Elizabeth line in purple and six hollow Overground lines with their trains;
+Lioness beside Bakerloo and Mildmay beside District on shared track; Paddington's four capsules
+joined by thin connectors under one name; mode headers in the panel.
+**Learn:** extending a model without breaking the old tests (re-baselining, recording why) ·
+drawing styles from stacked strokes · GPUI borders as hollow swatches.
+**Read:** `crates/gpui/src/styled.rs` (border widths), `examples/painting.rs`.
+
+**Files:**
+- Create: `crates/tube_core/src/hubs.rs`, `crates/tube_core/tests/hubs_data.rs`, fixtures for the new
+  lines' route sequences, arrivals and status
+- Modify: `crates/tube_core/src/{line.rs, network.rs, osm.rs, tfl.rs, names.rs, trains.rs, labels.rs, strands/mod.rs, bin/build_network.rs}`
+- Modify: `crates/tube_map/src/{network_layer.rs, network_view.rs, map_view.rs, panel.rs, overlay.rs, hover.rs}`
+- Regenerate: `data/network.json`, `data/osm/routes.json`
+
+**Interfaces (as built):**
+- `Mode`, `Line::{mode, osm_ref, is_hollow, full_name}`, `Mode::lines`.
+- `Station::hub: Option<String>`; `Network::{same_station, station_alias, resolve, hub_of, hub_lines, hubs}`.
+- `hubs::hub_links(&[ScreenPx]) -> Vec<(usize, usize)>`; `Geometry::hub_connectors(&Viewport) -> Vec<(ScreenPx, ScreenPx)>`.
+- `group_trains(&[Prediction], &Network)`; `RAIL_HORIZON_S`, `TRIP_GAP_S`.
+
+- [ ] **Step 1: Write the failing tests:**
+
+  | Test | Input | Assert |
+  |---|---|---|
+  | `modes_osm_refs_and_hollowness` | `Line::ALL` | 11 Tube, 1 Elizabeth, 6 Overground; the 6 are hollow |
+  | `shared_platforms_are_one_station` | committed network | Kenton is one station for Bakerloo and Lioness |
+  | `arrivals_ids_resolve_per_line` | `910GWCHAPEL` | Elizabeth → `910GWCHAPXR`; Windrush stays |
+  | `rail_timeline_ends_at_trip_gap` | Elizabeth stops at 60, 300 and 1500 s | the 1500 s stop dropped; kept at exactly 300 + 900 s |
+  | `hub_links` tests | rows, triangles, ties | a spanning tree, lower index on ties |
+  | `every_complex_is_joined_once` | committed network, z11–16.5 | 29 connectors; Paddington 3 |
+  | `one_name_per_hub` | a 3-station complex | one named; the next named when its lines hide |
+  | `shown_at_every_level_on_every_line` | committed network | 380 names; one per complex |
+  | `hollow_lines_are_painted_first_colour_then_middle` | 4 lines | hollow first, colour then middle |
+  | `station_lists_its_complex_lines_that_are_shown` | hover Liverpool Street | 6 lines; 5 without the Elizabeth line |
+
+- [ ] **Step 2: Run them.** Run: `cargo test --workspace` — Expected: FAIL.
+- [ ] **Step 3: Implement**, re-baselining pinned counts with the reason for each change.
+- [ ] **Step 4: Run them.** Expected: PASS.
+- [ ] **Step 5: Look.** Run: `cargo run -p tube_map` — Expected: hollow Overground lines in light and
+  dark mode, with the map on and off; Lioness beside Bakerloo north of Queen's Park; connectors at
+  Paddington, Stratford, Whitechapel; one "Liverpool Street" label; mode headers in the panel.
+- [ ] **Step 6: Commit.** `git commit -m "feat: the Elizabeth line and the Overground"`
+
+---
+
 ## Final verification (end to end)
 
 - [ ] The "Definition of done" checks pass, and a final pass over the Rust guidelines checklist finds

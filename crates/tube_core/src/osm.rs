@@ -1,19 +1,32 @@
-//! OpenStreetMap's Tube routes: parsing the OSM API's answers and the trimmed snapshot we commit.
+//! OpenStreetMap's routes for our lines: parsing the OSM API's answers and the trimmed snapshot we
+//! commit.
 //!
-//! OSM maps every Tube service pattern as a `route=subway` relation tagged
-//! `network=London Underground`. Its members are the track (ways with an empty role) and the
-//! stops (nodes whose role starts with `stop`), both in running order. Only those, plus each
-//! relation's id, version, line and name, go into the snapshot `data/osm/routes.json`, so builds
-//! are repeatable and need no network. OSM data is © OpenStreetMap contributors, under the ODbL.
+//! OSM maps every service pattern as a route relation. A Tube one is `route=subway`, tagged
+//! `network=London Underground` and `ref=<line name>`; an Elizabeth line or Overground one is
+//! `route=train` with `ref` the bare line name ("Elizabeth", "Mildmay"). Its `network` tag is no
+//! use for the Overground: most of them say `National Rail`, a few `London Overground`. See
+//! [`line_from_tags`]. A relation's members are the track (ways with an empty role) and the stops
+//! (nodes whose role starts with `stop`), both in running order. Only those, plus each relation's
+//! id, version, line and name, go into the snapshot `data/osm/routes.json`, so builds are
+//! repeatable and need no network. OSM data is © OpenStreetMap contributors, under the ODbL.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
+use std::hash::BuildHasher;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
 use crate::geo::pair;
-use crate::{DataError, LatLon, Line};
+use crate::{DataError, LatLon, Line, Mode};
+
+/// The `network` tag of the Tube's route relations.
+const TUBE_NETWORK: &str = "London Underground";
+
+/// The box (south, west, north, east) the rail routes are searched in: Reading to Shenfield.
+/// Overpass keeps a relation with any member inside it; it guards against a line name reused as
+/// a `ref` elsewhere in the world.
+const RAIL_BBOX: (f64, f64, f64, f64) = (51.2, -1.1, 51.9, 0.5);
 
 /// Words in a relation's name that mark it as a siding or depot move rather than a passenger
 /// service. Their track leaves the running lines, so curves cut from them would be wrong.
@@ -36,7 +49,7 @@ pub struct OsmRoute {
     pub id: u64,
     /// The relation's OSM version, to tell when it was edited.
     pub version: u64,
-    /// The Tube line, from the relation's `ref` tag.
+    /// The line, from the relation's tags ([`line_from_tags`]).
     pub line: Line,
     /// The relation's name, such as `"Victoria line: Brixton → Walthamstow Central"`.
     pub name: String,
@@ -64,7 +77,8 @@ pub struct OsmWay {
     pub points: Vec<LatLon>,
 }
 
-/// Every Tube route relation plus the coordinates of their track ways, each way stored once.
+/// Every route relation of our lines plus the coordinates of their track ways, each way stored
+/// once.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct OsmSnapshot {
     routes: Vec<OsmRoute>,
@@ -162,8 +176,47 @@ impl OsmSnapshot {
     }
 }
 
-/// Parses the ids of Tube route relations from an Overpass answer (`out ids` or `out tags`),
-/// keeping only those whose `ref` is a Tube line when tags are present. Sorted and deduplicated.
+/// Returns the Overpass query listing the route relations of every line in [`Line::ALL`].
+///
+/// Tags only, no geometry: the Tube's `route=subway` relations, plus the `route=train` relations
+/// whose `ref` is a rail line's [`Line::osm_ref`], inside London's wider box.
+#[must_use]
+pub fn routes_query() -> String {
+    let rail: Vec<&str> = Line::ALL
+        .into_iter()
+        .filter(|line| line.mode() != Mode::Tube)
+        .map(Line::osm_ref)
+        .collect();
+    let (south, west, north, east) = RAIL_BBOX;
+    format!(
+        "[out:json][timeout:90];(\
+         relation[\"route\"=\"{subway}\"][\"network\"=\"{TUBE_NETWORK}\"];\
+         relation[\"route\"=\"{train}\"][\"ref\"~\"^({refs})$\"]({south},{west},{north},{east});\
+         );out tags;",
+        subway = Mode::Tube.osm_route(),
+        train = Mode::Overground.osm_route(),
+        refs = rail.join("|"),
+    )
+}
+
+/// Finds the line an OSM route relation belongs to from its tags, or `None` if it isn't one of
+/// ours.
+///
+/// The `route` tag must be the line's mode's ([`Mode::osm_route`]) and `ref` the line's
+/// [`Line::osm_ref`]. The `network` tag isn't checked: [`routes_query`] already asks for the
+/// Tube's, and the rail routes' varies.
+#[must_use]
+pub fn line_from_tags<S: BuildHasher>(tags: &HashMap<String, String, S>) -> Option<Line> {
+    let tag = |key: &str| tags.get(key).map(String::as_str);
+    let (route, reference) = (tag("route")?, tag("ref")?);
+    Line::ALL
+        .into_iter()
+        .find(|line| line.mode().osm_route() == route && line.osm_ref() == reference)
+}
+
+/// Parses the ids of our lines' route relations from an Overpass answer (`out ids` or
+/// `out tags`), keeping only those [`line_from_tags`] knows when tags are present. Sorted and
+/// deduplicated.
 ///
 /// # Errors
 ///
@@ -190,7 +243,7 @@ pub fn parse_route_ids(json: &str) -> Result<Vec<u64>, DataError> {
         .filter(|e| {
             e.tags
                 .as_ref()
-                .is_none_or(|tags| tags.get("ref").and_then(|r| line_from_ref(r)).is_some())
+                .is_none_or(|tags| line_from_tags(tags).is_some())
         })
         .map(|e| e.id)
         .collect();
@@ -201,8 +254,8 @@ pub fn parse_route_ids(json: &str) -> Result<Vec<u64>, DataError> {
 
 /// Parses the OSM API's `relation/{id}/full.json` answer into the route and its track ways.
 ///
-/// Returns `Ok(None)` if relation `id` isn't a Tube route (no such relation, not
-/// `route=subway`, or a `ref` that isn't a Tube line).
+/// Returns `Ok(None)` if relation `id` isn't a route of one of our lines (no such relation, or
+/// tags [`line_from_tags`] doesn't know).
 ///
 /// # Errors
 ///
@@ -238,10 +291,7 @@ pub fn parse_full_relation(
     let Some((version, tags, members)) = relation else {
         return Ok(None);
     };
-    if tags.get("route").map(String::as_str) != Some("subway") {
-        return Ok(None);
-    }
-    let Some(line) = tags.get("ref").and_then(|r| line_from_ref(r)) else {
+    let Some(line) = line_from_tags(&tags) else {
         return Ok(None);
     };
 
@@ -323,9 +373,4 @@ struct ApiMember {
     #[serde(rename = "ref")]
     id: u64,
     role: String,
-}
-
-/// Maps an OSM `ref` tag such as `"Hammersmith & City"` to its line.
-fn line_from_ref(reference: &str) -> Option<Line> {
-    Line::ALL.into_iter().find(|line| line.name() == reference)
 }

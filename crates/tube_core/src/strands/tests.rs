@@ -42,6 +42,7 @@ fn station(id: &str, (east, north): (f64, f64), lines: &[Line]) -> Station {
         name: id.to_owned(),
         pos: at(east, north),
         lines,
+        hub: None,
     }
 }
 
@@ -191,7 +192,13 @@ fn may_share_table() {
     for line in Line::ALL {
         assert!(may_share(line, line));
     }
-    assert_eq!(SLOT_ORDER.iter().collect::<BTreeSet<_>>().len(), 11);
+    assert!(may_share(Line::Lioness, Line::Bakerloo));
+    assert!(may_share(Line::District, Line::Mildmay));
+    assert!(!may_share(Line::Elizabeth, Line::Central));
+    // Every line has a slot, so every line can host an express rider (rule 5).
+    let slotted: BTreeSet<&Line> = SLOT_ORDER.iter().collect();
+    assert_eq!(slotted.len(), SLOT_ORDER.len());
+    assert_eq!(slotted, Line::ALL.iter().collect());
 }
 
 #[test]

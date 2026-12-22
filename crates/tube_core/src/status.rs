@@ -1,4 +1,4 @@
-//! Line status from TfL (`/Line/Mode/tube/Status`): each line's worst current status, and how
+//! Line status from TfL ([`crate::status_path`]): each line's worst current status, and how
 //! fresh it is.
 //!
 //! TfL's severity codes are not ordered by how bad they are: 0 is "Special Service", 10 "Good
@@ -18,7 +18,7 @@ pub const UNKNOWN_STATUS: &str = "Unknown";
 /// polls.
 pub const STATUS_STALE_AFTER: SignedDuration = SignedDuration::from_secs(240);
 
-/// One line in the `/Line/Mode/tube/Status` response. Only the fields this app uses are kept;
+/// One line in the line status response ([`crate::status_path`]). Only the fields this app uses are kept;
 /// unknown fields are ignored.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]

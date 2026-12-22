@@ -4,7 +4,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use super::{
-    LabelParams, LabelSize, LabelSizes, LevelInput, Placed, Placement, S_MAX, Sector, Slot,
+    DUP_M, LabelParams, LabelSize, LabelSizes, LevelInput, Placed, Placement, S_MAX, Sector, Slot,
     StationInput, StrandInput, hidden_twins, hidden_twins_among, hits_capsule, importance,
     order_key, overlap_interval, place_level,
 };
@@ -304,6 +304,7 @@ fn network_station(id: &str, name: &str, pos: LatLon, lines: &[Line]) -> Station
         name: name.to_owned(),
         pos,
         lines: lines.to_vec(),
+        hub: None,
     }
 }
 
@@ -392,6 +393,148 @@ fn importance_counts() {
     let b = order_key(33, "Hammersmith", &hsd);
     let c = order_key(40, "Zone", &z);
     assert!(c < a && a < b);
+}
+
+/// One interchange complex of three stations with different names, far beyond `DUP_M` of each
+/// other, plus a lone station: the Tube's "Stratford" (Central, Jubilee), the main line's
+/// "Stratford (London)" (Elizabeth) and "Stratford International" (Mildmay), all in `HUBSRA`.
+fn stratford() -> Network {
+    let at = |north: f64| LatLon {
+        lat: 51.5416 + north / 111_320.0,
+        lon: 0.0033,
+    };
+    let in_hub = |mut s: Station| {
+        s.hub = Some("HUBSRA".to_owned());
+        s
+    };
+    Network::new(
+        vec![
+            in_hub(network_station(
+                "RAIL",
+                "Stratford (London)",
+                at(0.0),
+                &[Line::Elizabeth],
+            )),
+            in_hub(network_station(
+                "TUBE",
+                "Stratford",
+                at(800.0),
+                &[Line::Central, Line::Jubilee],
+            )),
+            in_hub(network_station(
+                "INTL",
+                "Stratford International",
+                at(1600.0),
+                &[Line::Mildmay],
+            )),
+            network_station("LONE", "Maryland", at(-1500.0), &[Line::Elizabeth]),
+        ],
+        vec![
+            edge(Line::Elizabeth, "LONE", "RAIL"),
+            edge(Line::Central, "TUBE", "LONE"),
+        ],
+    )
+}
+
+#[test]
+fn one_name_per_hub() {
+    // The Tube station has most lines of its own, so it names the complex; the others are
+    // hidden however far apart and whatever their names.
+    let net = stratford();
+    let hidden = hidden_twins(&net, DUP_M);
+    assert_eq!(
+        hidden,
+        [sid("RAIL"), sid("INTL")]
+            .into_iter()
+            .collect::<BTreeSet<_>>()
+    );
+    // With the Tube lines hidden the main line's station takes the name: on its own it is a
+    // rail hub and a terminus (19), the international station neither (10).
+    let shown = hidden_twins_among(&net, |id| *id != sid("TUBE"), DUP_M);
+    assert_eq!(shown, [sid("INTL")].into_iter().collect::<BTreeSet<_>>());
+    // A station alone in the complex keeps its name.
+    let alone = hidden_twins_among(&net, |id| *id == sid("INTL"), DUP_M);
+    assert!(alone.is_empty());
+}
+
+#[test]
+fn hub_tie_goes_to_the_first_line() {
+    // Canary Wharf: one line each, same name; the rail id sorts first, but the Jubilee comes
+    // before the Elizabeth line in line order, so the Tube station names the complex.
+    let pos = LatLon {
+        lat: 51.5035,
+        lon: -0.0191,
+    };
+    let in_hub = |mut s: Station| {
+        s.hub = Some("HUBCAW".to_owned());
+        s
+    };
+    let net = Network::new(
+        vec![
+            in_hub(network_station(
+                "910GCANWHRF",
+                "Canary Wharf",
+                pos,
+                &[Line::Elizabeth],
+            )),
+            in_hub(network_station(
+                "940GZZLUCYF",
+                "Canary Wharf",
+                pos,
+                &[Line::Jubilee],
+            )),
+        ],
+        Vec::new(),
+    );
+    assert_eq!(
+        hidden_twins(&net, DUP_M),
+        [sid("910GCANWHRF")].into_iter().collect::<BTreeSet<_>>()
+    );
+}
+
+#[test]
+fn same_name_tie_goes_to_the_first_line() {
+    // Bethnal Green: no hub, one line each, 463 m apart. The rail id sorts first, but the Central
+    // comes before the Weaver in line order, so the Tube station keeps the name.
+    let net = Network::new(
+        vec![
+            network_station(
+                "910GBTHNLGR",
+                "Bethnal Green",
+                LatLon {
+                    lat: 51.523_917,
+                    lon: -0.059_568,
+                },
+                &[Line::Weaver],
+            ),
+            network_station(
+                "940GZZLUBLG",
+                "Bethnal Green",
+                LatLon {
+                    lat: 51.527_222,
+                    lon: -0.055_506,
+                },
+                &[Line::Central],
+            ),
+        ],
+        Vec::new(),
+    );
+    assert_eq!(
+        hidden_twins(&net, DUP_M),
+        [sid("910GBTHNLGR")].into_iter().collect::<BTreeSet<_>>()
+    );
+}
+
+#[test]
+fn importance_counts_the_whole_hub() {
+    let net = stratford();
+    // Four lines in the complex: 40, + 10 interchange, + 6 rail hub ("Stratford"), + 3 terminus
+    // (the Central and the Elizabeth end at the toy stations).
+    for id in ["RAIL", "TUBE", "INTL"] {
+        assert_eq!(importance(&net, &sid(id)), 59, "{id}");
+    }
+    // No hub: only its own line, + 3 for the Elizabeth line ending there.
+    assert_eq!(importance(&net, &sid("LONE")), 13);
 }
 
 #[test]

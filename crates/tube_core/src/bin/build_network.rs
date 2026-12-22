@@ -4,12 +4,20 @@
 //! cargo run -p tube_core --bin build_network                  # TfL + the committed OSM snapshot
 //! cargo run -p tube_core --bin build_network -- --offline     # re-curve the committed network
 //! cargo run -p tube_core --bin build_network -- --refresh-osm # fetch OSM again, then build
+//! cargo run -p tube_core --bin build_network -- --routes DIR  # keep TfL's answers in DIR
+//! cargo run -p tube_core --bin build_network -- --refresh-osm --overpass-answer FILE
 //! ```
 //!
-//! The OSM snapshot `data/osm/routes.json` keeps builds repeatable: OSM's Tube routes are edited
+//! The OSM snapshot `data/osm/routes.json` keeps builds repeatable: OSM's routes are edited
 //! often, so only `--refresh-osm` fetches them (creating the snapshot the first time), and it
-//! reports what changed. Set `TFL_APP_KEY`
-//! to use a TfL key; without one the 22 TfL requests stay well under the anonymous limit.
+//! reports what changed. Set `TFL_APP_KEY` to use a TfL key; without one the 36 TfL requests (two
+//! route sequences for each of the 18 lines, one a second) stay under the anonymous limit of about
+//! 50 a minute. With `--routes DIR`, each route sequence is read from
+//! `DIR/route_<line>_<direction>.json` when that file exists, and saved there when fetched, so a
+//! rebuild needs no TfL requests. With `--overpass-answer FILE`, `--refresh-osm` takes the list
+//! of route relations from a saved Overpass answer to [`routes_query`] instead of asking the
+//! Overpass servers, which are often all busy; the relations themselves still come from the OSM
+//! API.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -20,11 +28,11 @@ use anyhow::{Context as _, bail};
 use tube_core::{
     Client, Direction, EdgeReport, Fallback, LatLon, Line, Network, OsmSnapshot, Outcome,
     RouteSequence, StationId, Track, curve_network, parse_full_relation, parse_line_strings,
-    parse_route_ids,
+    parse_route_ids, parse_route_sequence, routes_query,
 };
 
-/// Identifies this tool to TfL and OpenStreetMap, as both ask.
-const USER_AGENT: &str = "tfl-gpui-build_network/0.1 (+https://github.com/pataruco/tfl-gpui)";
+/// Identifies this tool to TfL, Overpass and OpenStreetMap, as all three ask.
+const USER_AGENT: &str = "tfl-gpui/0.1";
 
 /// Pause between requests: far below TfL's anonymous limit (reportedly ~50/min) and gentle on
 /// the OSM API, whose usage policy asks for moderate, single-threaded use.
@@ -38,16 +46,17 @@ const OSM_TIMEOUT: Duration = Duration::from_secs(120);
 /// exactly; a bigger gap means the data or the parsing is off.
 const LINE_STRING_TOLERANCE_DEG: f64 = 1e-5;
 
-/// Overpass servers to ask for the list of Tube route relations, in order. The main server is
-/// often at capacity; the list is tiny, so any mirror will do.
-const OVERPASS_SERVERS: [&str; 3] = [
+/// Overpass servers to ask for the list of route relations, in order. The main server is often
+/// at capacity; the list is small, so any mirror will do.
+const OVERPASS_SERVERS: [&str; 4] = [
     "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ];
 
-/// Overpass query listing every London Underground route relation, tags only (no geometry).
-const ROUTES_QUERY: &str = r#"[out:json][timeout:60];relation["route"="subway"]["network"="London Underground"];out tags;"#;
+/// Pause before asking the next Overpass server, doubled after each failure.
+const OVERPASS_BACKOFF: Duration = Duration::from_secs(5);
 
 /// Where each relation's members are fetched from, with coordinates and stop names.
 const OSM_API: &str = "https://api.openstreetmap.org/api/0.6";
@@ -74,11 +83,27 @@ fn main() -> anyhow::Result<()> {
 
     let mut offline = false;
     let mut refresh_osm = false;
-    for arg in std::env::args().skip(1) {
+    let mut routes_dir = None;
+    let mut overpass_answer = None;
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
         match arg.as_str() {
             "--offline" => offline = true,
             "--refresh-osm" => refresh_osm = true,
-            other => bail!("unknown option {other}; expected --offline or --refresh-osm"),
+            "--routes" => {
+                routes_dir = Some(PathBuf::from(
+                    args.next().context("--routes needs a directory")?,
+                ));
+            }
+            "--overpass-answer" => {
+                overpass_answer = Some(PathBuf::from(
+                    args.next().context("--overpass-answer needs a file")?,
+                ));
+            }
+            other => bail!(
+                "unknown option {other}; expected --offline, --refresh-osm, --routes DIR or \
+                 --overpass-answer FILE"
+            ),
         }
     }
 
@@ -93,7 +118,7 @@ fn main() -> anyhow::Result<()> {
         Network::load(&network_path)
             .with_context(|| format!("--offline needs a readable {}", network_path.display()))?
     } else {
-        fetch_tfl_network()?
+        fetch_tfl_network(routes_dir.as_deref())?
     };
 
     // Only --refresh-osm fetches from OSM: a missing or broken snapshot is an error, never a
@@ -102,7 +127,7 @@ fn main() -> anyhow::Result<()> {
         let old = OsmSnapshot::load(&osm_path)
             .inspect_err(|error| tracing::warn!(%error, "no previous snapshot to compare with"))
             .ok();
-        refresh_snapshot(old.as_ref(), &osm_path)?
+        refresh_snapshot(old.as_ref(), &osm_path, overpass_answer.as_deref())?
     } else {
         OsmSnapshot::load(&osm_path).with_context(|| {
             format!(
@@ -132,9 +157,13 @@ fn main() -> anyhow::Result<()> {
 
 /// Fetches every OSM route again, reports what changed since `previous`, and saves the result
 /// to `path`.
-fn refresh_snapshot(previous: Option<&OsmSnapshot>, path: &Path) -> anyhow::Result<OsmSnapshot> {
+fn refresh_snapshot(
+    previous: Option<&OsmSnapshot>,
+    path: &Path,
+    overpass_answer: Option<&Path>,
+) -> anyhow::Result<OsmSnapshot> {
     let ids = previous.map(|s| s.routes().iter().map(|r| r.id).collect());
-    let fresh = fetch_osm(ids)?;
+    let fresh = fetch_osm(ids, overpass_answer)?;
     if let Some(old) = previous {
         print_osm_changes(old, &fresh);
     }
@@ -148,20 +177,38 @@ fn refresh_snapshot(previous: Option<&OsmSnapshot>, path: &Path) -> anyhow::Resu
     Ok(fresh)
 }
 
-/// Fetches the 22 route sequences and builds the straight-line network from them.
-fn fetch_tfl_network() -> anyhow::Result<Network> {
+/// Fetches the 36 route sequences (or reads them from `saved`) and builds the straight-line
+/// network from them.
+fn fetch_tfl_network(saved: Option<&Path>) -> anyhow::Result<Network> {
     let client = Client::from_env(USER_AGENT);
     let mut routes = Vec::new();
     for line in Line::ALL {
         for direction in Direction::ALL {
+            let what = || format!("{} {}", line.id(), direction.as_str());
+            let file = saved
+                .map(|dir| dir.join(format!("route_{}_{}.json", line.id(), direction.as_str())));
+            if let Some(file) = file.as_ref().filter(|f| f.exists()) {
+                let json = std::fs::read_to_string(file)
+                    .with_context(|| format!("reading {}", file.display()))?;
+                let route = parse_route_sequence(&json)
+                    .with_context(|| format!("parsing {}", file.display()))?;
+                routes.push((line, route));
+                continue;
+            }
             tracing::info!(
                 line = line.id(),
                 direction = direction.as_str(),
                 "fetching route sequence"
             );
-            let route = client
-                .route_sequence(line, direction)
-                .with_context(|| format!("fetching {} {}", line.id(), direction.as_str()))?;
+            let json = client
+                .route_sequence_json(line, direction)
+                .with_context(|| format!("fetching {}", what()))?;
+            if let Some(file) = &file {
+                std::fs::write(file, &json)
+                    .with_context(|| format!("saving {}", file.display()))?;
+            }
+            let route =
+                parse_route_sequence(&json).with_context(|| format!("parsing {}", what()))?;
             routes.push((line, route));
             thread::sleep(REQUEST_PAUSE);
         }
@@ -178,8 +225,12 @@ fn fetch_tfl_network() -> anyhow::Result<Network> {
 
 /// Checks every edge end against the points of its line's `lineStrings`; returns how many didn't
 /// match. A sanity check that stations and line strings agree.
+///
+/// A station kept for another id ([`Network::same_station`]) has that id's position, so the
+/// line's own stop positions for it count too.
 fn cross_check(network: &Network, routes: &[(Line, RouteSequence)]) -> anyhow::Result<usize> {
     let mut points: HashMap<Line, Vec<LatLon>> = HashMap::new();
+    let mut stops: HashMap<(Line, &str), Vec<LatLon>> = HashMap::new();
     for (line, route) in routes {
         for text in &route.line_strings {
             let polylines = parse_line_strings(text)
@@ -188,6 +239,19 @@ fn cross_check(network: &Network, routes: &[(Line, RouteSequence)]) -> anyhow::R
                 .entry(*line)
                 .or_default()
                 .extend(polylines.into_iter().flatten());
+        }
+        for stop in route
+            .stop_point_sequences
+            .iter()
+            .flat_map(|s| &s.stop_point)
+        {
+            stops
+                .entry((*line, Network::same_station(&stop.id)))
+                .or_default()
+                .push(LatLon {
+                    lat: stop.lat,
+                    lon: stop.lon,
+                });
         }
     }
 
@@ -198,9 +262,14 @@ fn cross_check(network: &Network, routes: &[(Line, RouteSequence)]) -> anyhow::R
             let Some(station) = network.station(end) else {
                 continue;
             };
+            let own = stops
+                .get(&(edge.line, end.as_str()))
+                .map_or(&[][..], Vec::as_slice);
             let found = line_points.iter().any(|p| {
-                (p.lat - station.pos.lat).abs() < LINE_STRING_TOLERANCE_DEG
-                    && (p.lon - station.pos.lon).abs() < LINE_STRING_TOLERANCE_DEG
+                std::iter::once(&station.pos).chain(own).any(|pos| {
+                    (p.lat - pos.lat).abs() < LINE_STRING_TOLERANCE_DEG
+                        && (p.lon - pos.lon).abs() < LINE_STRING_TOLERANCE_DEG
+                })
             });
             if !found {
                 mismatches += 1;
@@ -211,22 +280,32 @@ fn cross_check(network: &Network, routes: &[(Line, RouteSequence)]) -> anyhow::R
     Ok(mismatches)
 }
 
-/// Fetches every Tube route relation from OSM. The list of relations comes from Overpass; if
-/// every server fails, `known_ids` (the previous snapshot's) are used instead.
-fn fetch_osm(known_ids: Option<Vec<u64>>) -> anyhow::Result<OsmSnapshot> {
+/// Fetches every route relation of our lines from OSM. The list of relations comes from
+/// `overpass_answer` if given, otherwise from Overpass; if every server fails, `known_ids` (the
+/// previous snapshot's) are used instead. Fails if `overpass_answer` can't be read or parsed, or
+/// if a line ends up with no route, for example when the previous snapshot predates it.
+fn fetch_osm(
+    known_ids: Option<Vec<u64>>,
+    overpass_answer: Option<&Path>,
+) -> anyhow::Result<OsmSnapshot> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .user_agent(USER_AGENT)
         .timeout_global(Some(OSM_TIMEOUT))
         .build()
         .into();
 
-    let ids = match fetch_route_ids(&agent) {
-        Ok(ids) => ids,
-        Err(error) => {
-            let ids = known_ids.context("no Overpass server answered and there's no snapshot")?;
-            tracing::warn!(%error, "using the route list from the previous snapshot");
-            ids
-        }
+    // A file the user names must be used: if it can't be read, stop rather than fall back.
+    let ids = match overpass_answer {
+        Some(file) => read_overpass_answer(file)?,
+        None => match fetch_route_ids(&agent) {
+            Ok(ids) => ids,
+            Err(error) => {
+                let ids =
+                    known_ids.context("no Overpass server answered and there's no snapshot")?;
+                tracing::warn!(%error, "using the route list from the previous snapshot");
+                ids
+            }
+        },
     };
     println!("Fetching {} OSM routes (one a second)…", ids.len());
 
@@ -243,9 +322,17 @@ fn fetch_osm(known_ids: Option<Vec<u64>>) -> anyhow::Result<OsmSnapshot> {
         if let Some((route, ways)) = parsed {
             snapshot.insert(route, ways);
         } else {
-            tracing::warn!(id, "not a Tube route; skipped");
+            tracing::warn!(id, "not a route of one of our lines; skipped");
         }
         thread::sleep(REQUEST_PAUSE);
+    }
+    let missing: Vec<&str> = Line::ALL
+        .into_iter()
+        .filter(|&line| snapshot.routes_of(line).next().is_none())
+        .map(Line::name)
+        .collect();
+    if !missing.is_empty() {
+        bail!("no OSM routes for {}", missing.join(", "));
     }
     Ok(snapshot)
 }
@@ -276,20 +363,40 @@ fn fetch_relation(agent: &ureq::Agent, url: &str) -> anyhow::Result<Option<Strin
     }
 }
 
-/// Asks each Overpass server in turn for the ids of the Tube route relations.
+/// Reads the route relation ids from a saved Overpass answer (`--overpass-answer FILE`).
+fn read_overpass_answer(file: &Path) -> anyhow::Result<Vec<u64>> {
+    let json =
+        std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
+    parse_route_ids(&json).with_context(|| format!("parsing {}", file.display()))
+}
+
+/// Asks each Overpass server in turn for the ids of our lines' route relations, waiting longer
+/// before each next server.
 fn fetch_route_ids(agent: &ureq::Agent) -> anyhow::Result<Vec<u64>> {
+    let query = routes_query();
     let mut last_error = None;
-    for server in OVERPASS_SERVERS {
-        tracing::info!(server, "listing Tube routes");
+    let mut wait = OVERPASS_BACKOFF;
+    for (i, server) in OVERPASS_SERVERS.into_iter().enumerate() {
+        if i > 0 {
+            thread::sleep(wait);
+            wait *= 2;
+        }
+        tracing::info!(server, "listing routes");
         let answer = agent
             .post(server)
-            .send_form([("data", ROUTES_QUERY)])
+            .send_form([("data", query.as_str())])
             .and_then(|mut response| response.body_mut().read_to_string());
         match answer {
             Ok(body) => match parse_route_ids(&body) {
                 Ok(ids) if !ids.is_empty() => return Ok(ids),
-                Ok(_) => last_error = Some(anyhow::anyhow!("{server} listed no routes")),
-                Err(error) => last_error = Some(error.into()),
+                Ok(_) => {
+                    tracing::warn!(server, "Overpass server listed no routes");
+                    last_error = Some(anyhow::anyhow!("{server} listed no routes"));
+                }
+                Err(error) => {
+                    tracing::warn!(server, %error, "Overpass server's answer didn't parse");
+                    last_error = Some(error.into());
+                }
             },
             Err(error) => {
                 tracing::warn!(server, %error, "Overpass server failed");
@@ -350,7 +457,11 @@ fn print_report(network: &Network, reports: &[EdgeReport]) {
             .iter()
             .filter(|r| matches!(r.outcome, Outcome::Curved(_)))
             .count();
-        println!("  {line:<20} {curved:>3} / {:>3} curved", of_line.len());
+        println!(
+            "  {line:<20} {curved:>3} / {:>3} curved, {:>2} straight",
+            of_line.len(),
+            of_line.len() - curved
+        );
     }
 
     let mut notes = Vec::new();
@@ -466,4 +577,43 @@ fn hausdorff_m(a: &[LatLon], b: &[LatLon]) -> f64 {
             .fold(0.0, f64::max)
     };
     one_way(a, b).max(one_way(b, a))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Writes `text` to a file of its own in the temp folder and returns its path.
+    fn temp_file(name: &str, text: &str) -> PathBuf {
+        let path = std::env::temp_dir().join(format!("tfl-gpui-{}-{name}", std::process::id()));
+        std::fs::write(&path, text).expect("the temp folder is writable");
+        path
+    }
+
+    #[test]
+    fn overpass_answer_gives_its_route_ids() {
+        let path = temp_file(
+            "answer.json",
+            r#"{"elements":[{"type":"relation","id":7},{"type":"relation","id":3}]}"#,
+        );
+        let ids = read_overpass_answer(&path);
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(ids.expect("a valid answer"), [3, 7]);
+    }
+
+    #[test]
+    fn missing_overpass_answer_is_an_error() {
+        let path = std::env::temp_dir().join("tfl-gpui-no-such-answer.jsn");
+        let error = read_overpass_answer(&path).expect_err("no such file");
+        assert!(format!("{error:#}").contains("reading"), "{error:#}");
+    }
+
+    #[test]
+    fn unparsable_overpass_answer_is_an_error() {
+        let path = temp_file("broken.json", "not json");
+        let result = read_overpass_answer(&path);
+        let _ = std::fs::remove_file(&path);
+        let error = result.expect_err("not an Overpass answer");
+        assert!(format!("{error:#}").contains("parsing"), "{error:#}");
+    }
 }

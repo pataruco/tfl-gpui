@@ -1,11 +1,12 @@
 //! Data and logic for the live Tube map, with no GPUI dependency.
 //!
-//! This crate turns TfL's open data into a model of the Underground network and estimated train
-//! positions. Everything here is plain Rust so it tests fast.
+//! This crate turns TfL's open data into a model of the network (the Tube, the Elizabeth line and
+//! the Overground) and estimated train positions. Everything here is plain Rust so it tests fast.
 
 mod error;
 mod geo;
 mod hit;
+mod hubs;
 mod labels;
 mod line;
 mod location;
@@ -28,18 +29,22 @@ pub use geo::{
     WorldPx, project, simplify, unproject,
 };
 pub use hit::{Countdown, DUE_BELOW_S, Hit, STATION_HIT_PX, TRAIN_HIT_PX, nearest};
+pub use hubs::hub_links;
 pub use labels::{
     CAPSULE_RADIUS, DUP_M, FONT_PX, LINE_HEIGHT, LabelParams, LabelSize, LabelSizes, LevelInput,
     MAX_LABEL_LEVEL, MIN_LABEL_LEVEL, PAD, Placed, Placement, S_MAX, Sector, Slot, StationInput,
     StrandInput, hidden_twins, hidden_twins_among, hits_capsule, importance, order_key,
     overlap_interval, place_level,
 };
-pub use line::Line;
+pub use line::{Line, Mode};
 pub use location::{Location, parse_location};
 pub use motion::{EASE, Motion, match_trains};
 pub use names::{NameIndex, display_destination, display_name, normalise};
-pub use network::{Edge, Network, Station, StationId, parse_line_strings};
-pub use osm::{OsmRoute, OsmSnapshot, OsmStop, OsmWay, parse_full_relation, parse_route_ids};
+pub use network::{Edge, Network, Station, StationId, everyday_name, parse_line_strings};
+pub use osm::{
+    OsmRoute, OsmSnapshot, OsmStop, OsmWay, line_from_tags, parse_full_relation, parse_route_ids,
+    routes_query,
+};
 pub use paths::{Geometry, point_along};
 pub use snapshot::{LiveState, LiveStatus, STALE_AFTER};
 pub use status::{
@@ -52,7 +57,7 @@ pub use strands::{
 };
 pub use tfl::{
     APP_KEY_ENV, Client, Direction, Prediction, RouteSequence, StopPoint, StopPointSequence,
-    parse_predictions, parse_route_sequence,
+    arrivals_path, parse_predictions, parse_route_sequence, status_path,
 };
 pub use tiles::{
     BACKOFF_MAX, BACKOFF_START, DEFAULT_TILE_LIFETIME, DISK_CACHE_MAX_BYTES, DiskCache,
@@ -66,5 +71,6 @@ pub use track::{
     distance_m, warp_join,
 };
 pub use trains::{
-    Stop, TrackPos, Train, group_trains, place, progress_after_leaving, progress_between,
+    RAIL_HORIZON_S, Stop, TRIP_GAP_S, TrackPos, Train, group_trains, place, progress_after_leaving,
+    progress_between,
 };

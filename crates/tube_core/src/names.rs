@@ -12,16 +12,30 @@ const MIN_PREFIX_LEN: usize = 8;
 /// [`normalise`]. Left: the text's form; right: the station's normalised name.
 ///
 /// Grown from the `fixture_names_all_resolve` test: add an entry when real TfL text fails to match.
-const ALIASES: &[(&str, &str)] = &[];
+const ALIASES: &[(&str, &str)] = &[
+    // The Windrush's destination name for New Cross; ELL is the old East London Line.
+    ("new cross ell", "new cross"),
+    // The Central line's junction by Woodford, where the Hainault loop joins: "Between Woodford
+    // Junction and Woodford". Read as Woodford, a train there is placed by time on the stretch
+    // into its next stop.
+    ("woodford junction", "woodford"),
+];
 
-/// Reduces a station name to a matching key: lower case, no " Underground Station" suffix,
-/// "&" spelled "and", punctuation dropped and spaces collapsed.
+/// Suffixes TfL puts on station names, in lower case, dropped by [`normalise`].
+const NAME_SUFFIXES: [&str; 2] = [" underground station", " rail station"];
+
+/// Reduces a station name to a matching key: lower case, no " Underground Station" or
+/// " Rail Station" suffix, "&" spelled "and", punctuation dropped and spaces collapsed.
 ///
-/// `"King's Cross St. Pancras Underground Station"` → `"kings cross st pancras"`.
+/// `"King's Cross St. Pancras Underground Station"` → `"kings cross st pancras"`,
+/// `"Shepherds Bush Rail Station"` → `"shepherds bush"`.
 #[must_use]
 pub fn normalise(name: &str) -> String {
     let lower = name.to_lowercase();
-    let lower = lower.strip_suffix(" underground station").unwrap_or(&lower);
+    let lower = NAME_SUFFIXES
+        .iter()
+        .find_map(|suffix| lower.strip_suffix(suffix))
+        .unwrap_or(&lower);
     let spelled = lower.replace('&', " and ");
     let cleaned: String = spelled
         .chars()
@@ -46,23 +60,59 @@ const LINE_QUALIFIERS: &[&str] = &[
     "Dist&Picc",
 ];
 
-/// Returns the name drawn on the map for a station's TfL name (M8 rule 3).
+/// Bracketed qualifiers that only say the station is in London: "Stratford (London)".
+const LONDON_QUALIFIER: &str = "London";
+
+/// Stations TfL calls "London X" that the map calls "X", as Londoners do: the main-line termini
+/// on the map. "London Bridge" and "London Fields" keep their names.
+const LONDON_TERMINI: &[&str] = &["Euston", "Liverpool Street", "Paddington"];
+
+/// TfL names the map spells another way. Left: TfL's name after the rules above; right: the
+/// map's.
+const DISPLAY_ALIASES: &[(&str, &str)] = &[
+    // The Mildmay's station, without the apostrophe the Central line's has.
+    ("Shepherds Bush", "Shepherd's Bush"),
+    // The Windrush's destination name for New Cross: ELL is the old East London Line.
+    ("New Cross ELL", "New Cross"),
+];
+
+/// Returns the name drawn on the map for a station's TfL name (M8 rule 3, M12).
 ///
-/// Drops a trailing `-Underground` and a bracketed qualifier that only names a line, but keeps a
-/// real qualifier: `"Paddington (H&C Line)-Underground"` → `"Paddington"`, while
-/// `"Kensington (Olympia)"` stays as it is. Unlike [`NameIndex`]'s matching, this keeps case
-/// and punctuation.
+/// - Drops a trailing `-Underground` and a bracketed qualifier that only names a line or says
+///   "London": `"Paddington (H&C Line)-Underground"` → `"Paddington"`, `"Stratford (London)"` →
+///   `"Stratford"`. A real qualifier stays: `"Kensington (Olympia)"`, `"Burnham (Berks)"`.
+/// - Drops the "London " of a main-line terminus: `"London Euston"` → `"Euston"`, while
+///   `"London Bridge"` stays.
+/// - Spells a few names as the map does: `"Shepherds Bush"` → `"Shepherd's Bush"`.
+///
+/// Unlike [`NameIndex`]'s matching, this keeps case and punctuation.
 #[must_use]
 pub fn display_name(name: &str) -> String {
     let name = name.trim();
     let name = name.strip_suffix("-Underground").unwrap_or(name);
+    let name = without_dropped_qualifier(name).trim();
+    let name = name
+        .strip_prefix("London ")
+        .filter(|rest| LONDON_TERMINI.contains(rest))
+        .unwrap_or(name);
+    DISPLAY_ALIASES
+        .iter()
+        .find(|(tfl, _)| *tfl == name)
+        .map_or(name, |(_, map)| map)
+        .to_owned()
+}
+
+/// Drops a bracketed qualifier that only names a line or says "London"; keeps any other.
+fn without_dropped_qualifier(name: &str) -> &str {
     if let Some(i) = name.find(" (")
         && let Some(qualifier) = name.strip_suffix(')').and_then(|n| n.get(i + 2..))
-        && (qualifier.ends_with(" Line") || LINE_QUALIFIERS.contains(&qualifier))
+        && (qualifier.ends_with(" Line")
+            || LINE_QUALIFIERS.contains(&qualifier)
+            || qualifier == LONDON_QUALIFIER)
     {
-        return name[..i].trim().to_owned();
+        return &name[..i];
     }
-    name.trim().to_owned()
+    name
 }
 
 /// Texts TfL's `towards` field holds when it doesn't know where a train is going, or the train
@@ -150,13 +200,23 @@ impl NameIndex {
     }
 }
 
-/// Picks the candidate on `line`, or the only candidate if just one shares the name.
+/// Picks the candidate on `line`; otherwise the only candidate if just one shares the name, or
+/// the only one of `line`'s mode (a Tube train's text near Liverpool Street means the Tube
+/// station, not the Elizabeth line's of the same name).
 fn pick(candidates: &[(StationId, Vec<Line>)], line: Line) -> Option<StationId> {
+    let same_mode = |lines: &[Line]| lines.iter().any(|l| l.mode() == line.mode());
     candidates
         .iter()
         .find(|(_, lines)| lines.contains(&line))
-        .or_else(|| (candidates.len() == 1).then(|| &candidates[0]))
+        .or_else(|| only(candidates.iter()))
+        .or_else(|| only(candidates.iter().filter(|(_, lines)| same_mode(lines))))
         .map(|(id, _)| id.clone())
+}
+
+/// Returns the one item, or `None` if there are none or several.
+fn only<T>(mut items: impl Iterator<Item = T>) -> Option<T> {
+    let first = items.next()?;
+    items.next().is_none().then_some(first)
 }
 
 #[cfg(test)]
@@ -195,6 +255,32 @@ mod tests {
             ("Kensington (Olympia)", "Kensington (Olympia)"),
             ("King's Cross St. Pancras", "King's Cross St. Pancras"),
             ("Bank", "Bank"),
+        ];
+        for (tfl, want) in cases {
+            assert_eq!(display_name(tfl), want, "{tfl}");
+        }
+    }
+
+    #[test]
+    fn rail_display_names() {
+        // M12: the Elizabeth line's and the Overground's names, as everyday names.
+        let cases = [
+            ("Stratford (London)", "Stratford"),
+            ("Richmond (London)", "Richmond"),
+            ("Cambridge Heath (London)", "Cambridge Heath"),
+            ("London Paddington", "Paddington"),
+            ("London Liverpool Street", "Liverpool Street"),
+            ("London Euston", "Euston"),
+            ("Shepherds Bush", "Shepherd's Bush"),
+            ("New Cross ELL", "New Cross"),
+            // Real names and qualifiers stay.
+            ("London Bridge", "London Bridge"),
+            ("London Fields", "London Fields"),
+            ("Burnham (Berks)", "Burnham (Berks)"),
+            ("Langley (Berks)", "Langley (Berks)"),
+            ("Kensington (Olympia)", "Kensington (Olympia)"),
+            ("Custom House (for ExCel)", "Custom House (for ExCel)"),
+            ("Walthamstow Queens Road", "Walthamstow Queens Road"),
         ];
         for (tfl, want) in cases {
             assert_eq!(display_name(tfl), want, "{tfl}");

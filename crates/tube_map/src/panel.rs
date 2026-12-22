@@ -1,7 +1,9 @@
-//! The line panel (M10): one row per line with its colour, live status and a show/hide box.
+//! The line panel (M10): one row per line with its colour, live status and a show/hide box,
+//! under a small header per mode: Underground, Elizabeth line, Overground (M12a).
 //!
 //! It sits to the right of the map and is built in `MapView::render`, so it follows light and
-//! dark mode. Eleven rows are cheap to build every frame, so it needs no view or list of its own.
+//! dark mode. Eighteen rows are cheap to build every frame, so it needs no view or list of its
+//! own; the rows scroll when the window is short.
 
 use std::collections::BTreeSet;
 
@@ -10,7 +12,7 @@ use gpui::{
     prelude::*, px,
 };
 use jiff::Timestamp;
-use tube_core::{Line, StatusState, badness};
+use tube_core::{Line, Mode, StatusState, badness};
 
 use crate::map_view::MapView;
 use crate::network_layer::Theme;
@@ -28,8 +30,9 @@ const CHECKBOX: f32 = 12.0;
 /// Width of the tooltip with a line's disruption reasons; long reasons wrap.
 const REASON_TIP_W: f32 = 280.0;
 
-/// Builds the panel: a header with how fresh the statuses are, then a row per line. `wanted`
-/// are the lines the user wants shown; clicking a row toggles its line.
+/// Builds the panel: a header with how fresh the statuses are, then a row per line under a
+/// header per mode, in line order. `wanted` are the lines the user wants shown; clicking a row
+/// toggles its line.
 pub fn line_panel(
     wanted: &BTreeSet<Line>,
     status: &StatusState,
@@ -52,11 +55,15 @@ pub fn line_panel(
                 .text_color(theme.panel_muted)
                 .child(freshness(status, now)),
         );
-    let rows = Line::ALL
-        .into_iter()
-        .enumerate()
-        .map(|(ix, line)| row(ix, line, wanted.contains(&line), status, theme, cx))
-        .collect::<Vec<_>>();
+    let mut rows = Vec::with_capacity(Mode::ALL.len() + Line::ALL.len());
+    for mode in Mode::ALL {
+        rows.push(mode_header(mode, theme));
+        for line in mode.lines() {
+            // `Line::ALL` order, so a row keeps its id whatever the headers.
+            let ix = line_index(line);
+            rows.push(row(ix, line, wanted.contains(&line), status, theme, cx));
+        }
+    }
     div()
         .flex()
         .flex_col()
@@ -86,6 +93,25 @@ pub fn line_panel(
                 .children(rows),
         )
         .into_any_element()
+}
+
+/// The small header above a mode's rows, such as "Overground".
+fn mode_header(mode: Mode, theme: &Theme) -> AnyElement {
+    div()
+        .flex_none()
+        .px_3()
+        .pt_2()
+        .pb_0p5()
+        .text_xs()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(theme.panel_muted)
+        .child(mode.name())
+        .into_any_element()
+}
+
+/// `line`'s place in [`Line::ALL`]: its row's id.
+fn line_index(line: Line) -> usize {
+    Line::ALL.iter().position(|&l| l == line).unwrap_or(0)
 }
 
 /// The header text: when the statuses arrived, or why there are none.
@@ -182,5 +208,21 @@ impl Render for ReasonTip {
             .text_xs()
             .text_color(self.theme.tooltip_text)
             .child(self.text.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rows_keep_their_line_order_ids() {
+        let ids: Vec<usize> = Mode::ALL
+            .into_iter()
+            .flat_map(Mode::lines)
+            .map(line_index)
+            .collect();
+        assert_eq!(ids, (0..Line::ALL.len()).collect::<Vec<_>>());
+        assert_eq!(line_index(Line::Elizabeth), 11);
     }
 }

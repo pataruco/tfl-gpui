@@ -5,7 +5,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use serde::{Deserialize, Deserializer};
 
-use crate::{DataError, Line, LineStatusEntry, TflError};
+use crate::{DataError, Line, LineStatusEntry, Mode, TflError};
 
 /// One arrival prediction from `/Line/{ids}/Arrivals`: a train expected at a station.
 ///
@@ -37,9 +37,14 @@ pub struct Prediction {
     /// Direction text such as `"Walthamstow Central"` or `"Check Front of Train"`.
     #[serde(default)]
     pub towards: Option<String>,
-    /// Where the train is now, as free text; see [`crate::parse_location`].
+    /// Where the train is now, as free text; see [`crate::parse_location`]. Always blank on the
+    /// Elizabeth line and the Overground.
     #[serde(default, deserialize_with = "null_as_empty")]
     pub current_location: String,
+    /// Seconds from when TfL made the prediction until the train is due. The Tube predicts
+    /// about half an hour ahead, the Elizabeth line and the Overground up to two hours.
+    #[serde(default)]
+    pub time_to_station: Option<i64>,
     /// When the train is expected at this station.
     pub expected_arrival: Timestamp,
 }
@@ -129,6 +134,10 @@ pub struct StopPoint {
     pub lat: f64,
     /// Longitude in degrees.
     pub lon: f64,
+    /// The top of the station's `StopPoint` tree: a hub id such as `"HUBPAD"` for a station inside
+    /// an interchange complex, otherwise the station itself or its parent.
+    #[serde(default, rename = "topMostParentId")]
+    pub top_most_parent_id: Option<String>,
 }
 
 /// Parses a route sequence from JSON text, such as a saved fixture.
@@ -138,6 +147,21 @@ pub struct StopPoint {
 /// Returns a [`DataError`] if the text isn't a route sequence.
 pub fn parse_route_sequence(json: &str) -> Result<RouteSequence, DataError> {
     serde_json::from_str(json).map_err(|e| DataError::json("a TfL route sequence", e))
+}
+
+/// The path of the line status request for every mode on the map:
+/// `/Line/Mode/tube,elizabeth-line,overground/Status`.
+#[must_use]
+pub fn status_path() -> String {
+    let modes: Vec<&str> = Mode::ALL.iter().map(|mode| mode.id()).collect();
+    format!("/Line/Mode/{}/Status", modes.join(","))
+}
+
+/// The path of the arrivals request for `lines`: `/Line/bakerloo,central,…/Arrivals`.
+#[must_use]
+pub fn arrivals_path(lines: &[Line]) -> String {
+    let ids: Vec<&str> = lines.iter().map(|line| line.id()).collect();
+    format!("/Line/{}/Arrivals", ids.join(","))
 }
 
 /// A blocking client for the TfL Unified API.
@@ -185,39 +209,59 @@ impl Client {
         self.get_json(&path)
     }
 
+    /// Fetches the route sequence of `line` in `direction` as TfL's JSON text, for saving; see
+    /// [`parse_route_sequence`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TflError`] if the request fails.
+    pub fn route_sequence_json(
+        &self,
+        line: Line,
+        direction: Direction,
+    ) -> Result<String, TflError> {
+        let path = format!("/Line/{}/Route/Sequence/{}", line.id(), direction.as_str());
+        self.get_text(&path)
+    }
+
     /// Fetches live arrival predictions for `lines` in one request (`/Line/{ids}/Arrivals`).
     ///
-    /// For all 11 lines that's about 4,000 predictions, ~170 KB gzipped.
+    /// For all 18 lines that's about 8,500 predictions: ~330 KB gzipped, ~8 MB of JSON. Half
+    /// are Elizabeth line and Overground predictions more than 30 minutes ahead, which
+    /// [`crate::group_trains`] drops; TfL has no way to leave them out of the response.
     ///
     /// # Errors
     ///
     /// Returns a [`TflError`] if the request fails or the response isn't a list of predictions.
     pub fn arrivals(&self, lines: &[Line]) -> Result<Vec<Prediction>, TflError> {
-        let ids: Vec<&str> = lines.iter().map(|line| line.id()).collect();
-        self.get_json(&format!("/Line/{}/Arrivals", ids.join(",")))
+        self.get_json(&arrivals_path(lines))
     }
 
-    /// Fetches every Tube line's current status (`/Line/Mode/tube/Status`), about 1.3 KB
-    /// gzipped.
+    /// Fetches the current status of every line of every mode on the map in one request
+    /// (`/Line/Mode/tube,elizabeth-line,overground/Status`): 18 lines, about 1.1 KB gzipped.
     ///
     /// # Errors
     ///
     /// Returns a [`TflError`] if the request fails or the response isn't a list of line
     /// statuses.
     pub fn line_status(&self) -> Result<Vec<LineStatusEntry>, TflError> {
-        self.get_json("/Line/Mode/tube/Status")
+        self.get_json(&status_path())
     }
 
     fn get_json<T: serde::de::DeserializeOwned>(&self, path: &str) -> Result<T, TflError> {
+        let body = self.get_text(path)?;
+        serde_json::from_str(&body).map_err(|e| TflError::json(format!("{BASE_URL}{path}"), e))
+    }
+
+    fn get_text(&self, path: &str) -> Result<String, TflError> {
         let url = format!("{BASE_URL}{path}");
         let mut request = self.agent.get(&url);
         if let Some(key) = &self.app_key {
             request = request.query("app_key", key);
         }
-        let body = request
+        request
             .call()
             .and_then(|mut response| response.body_mut().read_to_string())
-            .map_err(|e| TflError::http(&url, e))?;
-        serde_json::from_str(&body).map_err(|e| TflError::json(&url, e))
+            .map_err(|e| TflError::http(&url, e))
     }
 }

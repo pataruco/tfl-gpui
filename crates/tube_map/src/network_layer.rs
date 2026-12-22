@@ -1,7 +1,9 @@
-//! Paints the Tube network (lines and stations) into a canvas.
+//! Paints the network (lines and stations) into a canvas.
 //!
 //! Lines that share track are drawn side by side as strands, and each station is a capsule
-//! spanning the strands of the lines that stop there (M7).
+//! spanning the strands of the lines that stop there (M7). The Overground lines are hollow: two
+//! thin rails of the line's colour with a light (or dark) middle, as on the TfL map (M12a).
+//! Stations of one interchange complex are joined by thin connectors under their capsules.
 
 use std::collections::BTreeMap;
 
@@ -19,11 +21,25 @@ const LINE_WIDTH: f32 = 3.0;
 /// line (black) visible on a dark background and separates lines where they cross.
 const CASING_WIDTH: f32 = 1.0;
 
+/// Share of [`LINE_WIDTH`] filled down the middle of a hollow line: what's left shows as two
+/// coloured rails, each `(1 − 0.45) / 2` of the width.
+const HOLLOW_SHARE: f32 = 0.45;
+
+/// Width of the stroke down the middle of a hollow line.
+const HOLLOW_WIDTH: f32 = LINE_WIDTH * HOLLOW_SHARE;
+
 /// Width of a station capsule's dark outline stroke (rule 14).
 const CAPSULE_OUTER: f32 = 6.5;
 
 /// Width of the white stroke drawn on top of the outline (rule 14).
 const CAPSULE_INNER: f32 = 4.0;
+
+/// Width of an interchange connector's dark outline: thinner than a capsule, with the same
+/// 1.25 px edge on each side.
+const CONNECTOR_OUTER: f32 = 4.0;
+
+/// Width of an interchange connector's white middle.
+const CONNECTOR_INNER: f32 = 1.5;
 
 /// Capsules shorter than this, in pixels, are drawn as round dots: a stroke with no length
 /// draws nothing.
@@ -42,6 +58,10 @@ pub struct Theme {
     pub tile_dim: Option<Hsla>,
     /// Halo under each line.
     pub casing: Hsla,
+    /// Middle of a hollow line drawn over the street tiles, where the background colour would
+    /// read as one more street: near-white in light mode, near-black in dark mode (M12a).
+    /// Without tiles the middle is `background`.
+    pub hollow_over_tiles: Hsla,
     /// Station capsule fill, drawn on top of its outline.
     pub station_fill: Hsla,
     /// Station capsule outline.
@@ -91,6 +111,7 @@ impl Theme {
             background: rgb(0x00F2_EFE9).into(),
             tile_dim: None,
             casing: rgb(0x00FF_FFFF).into(),
+            hollow_over_tiles: rgb(0x00FC_FCFC).into(),
             station_fill: rgb(0x00FF_FFFF).into(),
             station_border: rgb(0x001A_1A1A).into(),
             train_border: rgb(0x001A_1A1A).into(),
@@ -116,6 +137,7 @@ impl Theme {
             background: rgb(0x001E_1F22).into(),
             tile_dim: Some(Hsla::from(rgb(0x001E_1F22)).opacity(TILE_DIM_OPACITY)),
             casing: rgb(0x00C8_C8C8).into(),
+            hollow_over_tiles: rgb(0x0014_1517).into(),
             station_fill: rgb(0x00FF_FFFF).into(),
             station_border: rgb(0x001A_1A1A).into(),
             train_border: rgb(0x00FF_FFFF).into(),
@@ -133,14 +155,74 @@ impl Theme {
             row_pressed: rgb(0x003C_3E43).into(),
         }
     }
+
+    /// The colour down the middle of a hollow line: the background, or
+    /// [`Theme::hollow_over_tiles`] while the street tiles show (`tiles_on`).
+    #[must_use]
+    pub fn hollow_fill(&self, tiles_on: bool) -> Hsla {
+        if tiles_on {
+            self.hollow_over_tiles
+        } else {
+            self.background
+        }
+    }
 }
 
-/// Paints every line's strands, then every station's capsule, for `viewport` inside `bounds`.
+/// What a stroke of the lines is painted with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ink {
+    /// The line's own colour.
+    Colour,
+    /// The middle of a hollow line: [`Theme::hollow_fill`].
+    Hollow,
+}
+
+/// One stroke of every strand of a line.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Pass {
+    line: Line,
+    width: f32,
+    ink: Ink,
+}
+
+/// The coloured strokes of `lines`, in the order they're painted (halos come before all of
+/// them).
+///
+/// Hollow lines go first, each its colour then its middle, so a hollow line's middle never cuts
+/// through a solid line that crosses it, and of two hollow lines that cross, the later one is
+/// whole on top. The solid lines follow in [`Line`] order, as before M12a.
+fn line_passes(lines: impl IntoIterator<Item = Line>) -> Vec<Pass> {
+    let (hollow, solid): (Vec<Line>, Vec<Line>) = lines.into_iter().partition(|l| l.is_hollow());
+    let colour = |line| Pass {
+        line,
+        width: LINE_WIDTH,
+        ink: Ink::Colour,
+    };
+    hollow
+        .into_iter()
+        .flat_map(|line| {
+            [
+                colour(line),
+                Pass {
+                    line,
+                    width: HOLLOW_WIDTH,
+                    ink: Ink::Hollow,
+                },
+            ]
+        })
+        .chain(solid.into_iter().map(colour))
+        .collect()
+}
+
+/// Paints every line's strands, then the interchange connectors and every station's capsule,
+/// for `viewport` inside `bounds`. `tiles_on` says whether the street tiles show underneath,
+/// which changes the middle of the hollow lines.
 pub fn paint(
     geometry: &Geometry,
     viewport: &Viewport,
     bounds: Bounds<Pixels>,
     theme: &Theme,
+    tiles_on: bool,
     window: &mut Window,
 ) {
     let origin = bounds.origin;
@@ -158,14 +240,29 @@ pub fn paint(
             window.paint_path(path, theme.casing);
         }
     }
-    for (line, strands) in &by_line {
-        if let Some(path) = stroke(strands, origin, LINE_WIDTH) {
-            window.paint_path(path, rgb(line.colour()));
-        }
+    let hollow = theme.hollow_fill(tiles_on);
+    for pass in line_passes(by_line.keys().copied()) {
+        let Some(path) = by_line
+            .get(&pass.line)
+            .and_then(|strands| stroke(strands, origin, pass.width))
+        else {
+            continue;
+        };
+        let colour = match pass.ink {
+            Ink::Colour => rgb(pass.line.colour()).into(),
+            Ink::Hollow => hollow,
+        };
+        window.paint_path(path, colour);
     }
 
-    // Capsules on top: every dark outline, then every white fill, so a neighbouring station's
-    // outline never covers a fill.
+    // Connectors and capsules on top: every dark outline, then every white fill, so a
+    // neighbouring station's outline never covers a fill, and a connector's white runs into
+    // the capsules it joins.
+    let connectors: Vec<[ScreenPx; 2]> = geometry
+        .hub_connectors(viewport)
+        .into_iter()
+        .map(|(a, b)| [a, b])
+        .collect();
     let mut capsules = Vec::new();
     let mut dots = Vec::new();
     for station in geometry.network().stations() {
@@ -178,10 +275,13 @@ pub fn paint(
             capsules.push([from, to]);
         }
     }
-    for (width, colour) in [
-        (CAPSULE_OUTER, theme.station_border),
-        (CAPSULE_INNER, theme.station_fill),
+    for (connector_width, width, colour) in [
+        (CONNECTOR_OUTER, CAPSULE_OUTER, theme.station_border),
+        (CONNECTOR_INNER, CAPSULE_INNER, theme.station_fill),
     ] {
+        if let Some(path) = stroke(&connectors, origin, connector_width) {
+            window.paint_path(path, colour);
+        }
         if let Some(path) = stroke(&capsules, origin, width) {
             window.paint_path(path, colour);
         }
@@ -241,4 +341,78 @@ fn stroke<P: AsRef<[ScreenPx]>>(
 )]
 pub(crate) fn to_point(origin: Point<Pixels>, p: ScreenPx) -> Point<Pixels> {
     origin + point(px(p.x as f32), px(p.y as f32))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hollow_lines_are_painted_first_colour_then_middle() {
+        let passes = line_passes([
+            Line::Central,
+            Line::Elizabeth,
+            Line::Mildmay,
+            Line::Windrush,
+        ]);
+        let order: Vec<(Line, Ink)> = passes.iter().map(|p| (p.line, p.ink)).collect();
+        assert_eq!(
+            order,
+            [
+                (Line::Mildmay, Ink::Colour),
+                (Line::Mildmay, Ink::Hollow),
+                (Line::Windrush, Ink::Colour),
+                (Line::Windrush, Ink::Hollow),
+                (Line::Central, Ink::Colour),
+                (Line::Elizabeth, Ink::Colour),
+            ]
+        );
+        for pass in passes {
+            let want = match pass.ink {
+                Ink::Colour => LINE_WIDTH,
+                Ink::Hollow => HOLLOW_WIDTH,
+            };
+            assert!((pass.width - want).abs() < f32::EPSILON, "{pass:?}");
+        }
+    }
+
+    #[test]
+    fn every_line_is_stroked_once_in_colour() {
+        let passes = line_passes(Line::ALL);
+        for line in Line::ALL {
+            let colour = passes
+                .iter()
+                .filter(|p| p.line == line && p.ink == Ink::Colour)
+                .count();
+            let middle = passes
+                .iter()
+                .filter(|p| p.line == line && p.ink == Ink::Hollow)
+                .count();
+            assert_eq!(
+                (colour, middle),
+                (1, usize::from(line.is_hollow())),
+                "{line}"
+            );
+        }
+        assert_eq!(line_passes([]).len(), 0);
+    }
+
+    #[test]
+    fn hollow_middle_leaves_two_rails() {
+        // Each rail is over 0.8 px: thin, but wide enough to read as two lines.
+        let rail = (LINE_WIDTH - HOLLOW_WIDTH) / 2.0;
+        assert!(rail > 0.8 && HOLLOW_WIDTH > 1.3, "{rail} {HOLLOW_WIDTH}");
+        const { assert!(CONNECTOR_OUTER < CAPSULE_OUTER && CONNECTOR_INNER < CAPSULE_INNER) };
+    }
+
+    #[test]
+    fn hollow_middle_follows_tiles_and_theme() {
+        for theme in [Theme::light(), Theme::dark()] {
+            assert_eq!(theme.hollow_fill(false), theme.background);
+            assert_eq!(theme.hollow_fill(true), theme.hollow_over_tiles);
+        }
+        // Over tiles: near-white in light mode, near-black in dark mode.
+        assert!(Theme::light().hollow_over_tiles.l > 0.95);
+        assert!(Theme::dark().hollow_over_tiles.l < 0.1);
+    }
 }

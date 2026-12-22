@@ -14,13 +14,14 @@ use crate::map_view::MapView;
 const POLL_INTERVAL: Duration = Duration::from_secs(30);
 
 /// How often to ask TfL for line statuses (M10). With arrivals every 30 s that's 2.5 requests a
-/// minute, within the 3 the spec allows and well under the anonymous limit.
+/// minute, within the 3 the spec allows and well under the anonymous limit. Each is one request
+/// for every line on the map, Tube, Elizabeth line and Overground alike (M12).
 const STATUS_INTERVAL: Duration = Duration::from_secs(120);
 
 /// Identifies this app to TfL, as their API guidance asks.
 const USER_AGENT: &str = "tfl-gpui/0.1 (+https://github.com/pataruco/tfl-gpui)";
 
-/// Starts the arrivals loop: fetch all 11 lines' arrivals, give the result to the view, wait
+/// Starts the arrivals loop: fetch every line's arrivals in one request, give the result to the view, wait
 /// [`POLL_INTERVAL`], repeat. The loop ends when the view is dropped or the returned task is.
 pub fn spawn_poller(cx: &mut Context<MapView>) -> Task<()> {
     spawn_loop(

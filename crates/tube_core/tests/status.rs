@@ -6,8 +6,8 @@ use std::path::Path;
 
 use jiff::{SignedDuration, Timestamp};
 use tube_core::{
-    Line, LineState, LineStatusEntry, STATUS_STALE_AFTER, StatusItem, StatusState, UNKNOWN_STATUS,
-    badness, parse_line_status, worst,
+    Line, LineState, LineStatusEntry, Mode, STATUS_STALE_AFTER, StatusItem, StatusState,
+    UNKNOWN_STATUS, badness, parse_line_status, status_path, worst,
 };
 
 fn fixture(name: &str) -> Vec<LineStatusEntry> {
@@ -171,10 +171,20 @@ fn missing_is_unknown() {
 }
 
 #[test]
-fn live_fixture_covers_all_lines() {
-    let entries = fixture("status.json");
-    let map = worst(&entries);
+fn live_tube_fixture_covers_the_tube_lines() {
+    let map = worst(&fixture("status.json"));
     assert_eq!(map.len(), 11);
+    assert!(map.keys().all(|line| line.mode() == Mode::Tube));
+}
+
+#[test]
+fn live_fixture_covers_all_lines() {
+    // `/Line/Mode/tube,dlr,elizabeth-line,overground/Status` (2026-12-22): 19 entries; the DLR's
+    // is ignored until it is on the map.
+    let entries = fixture("status_modes.json");
+    assert_eq!(entries.len(), 19);
+    let map = worst(&entries);
+    assert_eq!(map.len(), Line::ALL.len());
     for line in Line::ALL {
         let state = &map[&line];
         assert!(!state.description.is_empty(), "{line:?}");
@@ -183,6 +193,32 @@ fn live_fixture_covers_all_lines() {
             assert!(state.reasons.is_empty(), "{line:?}");
         }
     }
+}
+
+#[test]
+fn status_request_asks_for_every_mode_on_the_map() {
+    assert_eq!(
+        status_path(),
+        "/Line/Mode/tube,elizabeth-line,overground/Status"
+    );
+}
+
+#[test]
+fn live_status_of_every_line() {
+    // What `status_path()` returned (2026-12-22): one entry per line on the map, no more.
+    let entries = fixture("status_lines.json");
+    assert_eq!(entries.len(), 18);
+    let mut ids: Vec<&str> = entries.iter().map(|e| e.id.as_str()).collect();
+    ids.sort_unstable();
+    let mut want: Vec<&str> = Line::ALL.iter().map(|line| line.id()).collect();
+    want.sort_unstable();
+    assert_eq!(ids, want);
+    let map = worst(&entries);
+    assert_eq!(map.len(), Line::ALL.len());
+    assert_eq!(map[&Line::District].description, "Minor Delays");
+    assert_eq!(map[&Line::Windrush].description, "Minor Delays");
+    assert_eq!(map[&Line::Elizabeth].description, "Good Service");
+    assert_eq!(map[&Line::Windrush].reasons.len(), 1);
 }
 
 #[test]

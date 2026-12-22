@@ -39,18 +39,29 @@ use crate::{Line, StationId};
 
 /// The order lines take across a bundle, as on the Tube map (rule 10). The first line sits
 /// furthest to the right of a corridor's drawn direction.
-pub const SLOT_ORDER: [Line; 11] = [
+///
+/// Every line is listed: rule 5 only picks express-rider hosts from here. The Mildmay sits next
+/// to the District and the Lioness next to the Bakerloo, the lines whose track they share; the
+/// lines that bundle with nothing come last.
+pub const SLOT_ORDER: [Line; 18] = [
     Line::Metropolitan,
     Line::HammersmithCity,
     Line::Circle,
     Line::District,
+    Line::Mildmay,
     Line::Piccadilly,
     Line::Jubilee,
     Line::Central,
     Line::Bakerloo,
+    Line::Lioness,
     Line::Northern,
     Line::Victoria,
     Line::WaterlooCity,
+    Line::Elizabeth,
+    Line::Liberty,
+    Line::Suffragette,
+    Line::Weaver,
+    Line::Windrush,
 ];
 
 /// Returns `line`'s position in [`SLOT_ORDER`].

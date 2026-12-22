@@ -91,11 +91,12 @@ impl std::fmt::Debug for TileView {
 }
 
 impl TileView {
-    /// Creates the view and, in the background, trims the disk cache once. It redraws itself
-    /// when macOS switches between light and dark mode.
+    /// Creates the view, showing the tiles if `enabled`, and, in the background, trims the disk
+    /// cache once. It redraws itself when macOS switches between light and dark mode.
     pub fn new(
         geometry: Arc<Geometry>,
         camera: Rc<Cell<Camera>>,
+        enabled: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -124,7 +125,7 @@ impl TileView {
             queue: FetchQueue::default(),
             images: Lru::new(MEMORY_TILES),
             pinned: HashSet::new(),
-            enabled: true,
+            enabled,
             _appearance: appearance,
         }
     }
