@@ -6,18 +6,21 @@
 //! cargo run -p tube_core --bin build_network -- --refresh-osm # fetch OSM again, then build
 //! cargo run -p tube_core --bin build_network -- --routes DIR  # keep TfL's answers in DIR
 //! cargo run -p tube_core --bin build_network -- --refresh-osm --overpass-answer FILE
+//! cargo run -p tube_core --bin build_network -- --refresh-osm --new-routes-only
 //! ```
 //!
 //! The OSM snapshot `data/osm/routes.json` keeps builds repeatable: OSM's routes are edited
 //! often, so only `--refresh-osm` fetches them (creating the snapshot the first time), and it
-//! reports what changed. Set `TFL_APP_KEY` to use a TfL key; without one the 36 TfL requests (two
-//! route sequences for each of the 18 lines, one a second) stay under the anonymous limit of about
+//! reports what changed. Set `TFL_APP_KEY` to use a TfL key; without one the 38 TfL requests (two
+//! route sequences for each of the 19 lines, one a second) stay under the anonymous limit of about
 //! 50 a minute. With `--routes DIR`, each route sequence is read from
 //! `DIR/route_<line>_<direction>.json` when that file exists, and saved there when fetched, so a
 //! rebuild needs no TfL requests. With `--overpass-answer FILE`, `--refresh-osm` takes the list
 //! of route relations from a saved Overpass answer to [`routes_query`] instead of asking the
 //! Overpass servers, which are often all busy; the relations themselves still come from the OSM
-//! API.
+//! API. With `--new-routes-only`, `--refresh-osm` fetches only the relations the snapshot doesn't
+//! hold yet and keeps the others as they are, for example to add a line without picking up
+//! unrelated OSM edits.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -26,9 +29,9 @@ use std::time::Duration;
 
 use anyhow::{Context as _, bail};
 use tube_core::{
-    Client, Direction, EdgeReport, Fallback, LatLon, Line, Network, OsmSnapshot, Outcome,
-    RouteSequence, StationId, Track, curve_network, parse_full_relation, parse_line_strings,
-    parse_route_ids, parse_route_sequence, routes_query,
+    Client, Direction, EdgeReport, Fallback, LatLon, Line, Network, OsmRoute, OsmSnapshot, OsmWay,
+    Outcome, RouteSequence, StationId, Track, curve_network, parse_full_relation,
+    parse_line_strings, parse_route_ids, parse_route_sequence, routes_query,
 };
 
 /// Identifies this tool to TfL, Overpass and OpenStreetMap, as all three ask.
@@ -85,11 +88,13 @@ fn main() -> anyhow::Result<()> {
     let mut refresh_osm = false;
     let mut routes_dir = None;
     let mut overpass_answer = None;
+    let mut new_only = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--offline" => offline = true,
             "--refresh-osm" => refresh_osm = true,
+            "--new-routes-only" => new_only = true,
             "--routes" => {
                 routes_dir = Some(PathBuf::from(
                     args.next().context("--routes needs a directory")?,
@@ -101,10 +106,13 @@ fn main() -> anyhow::Result<()> {
                 ));
             }
             other => bail!(
-                "unknown option {other}; expected --offline, --refresh-osm, --routes DIR or \
-                 --overpass-answer FILE"
+                "unknown option {other}; expected --offline, --refresh-osm, --routes DIR, \
+                 --overpass-answer FILE or --new-routes-only"
             ),
         }
+    }
+    if new_only && !refresh_osm {
+        bail!("--new-routes-only only makes sense with --refresh-osm");
     }
 
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
@@ -127,7 +135,12 @@ fn main() -> anyhow::Result<()> {
         let old = OsmSnapshot::load(&osm_path)
             .inspect_err(|error| tracing::warn!(%error, "no previous snapshot to compare with"))
             .ok();
-        refresh_snapshot(old.as_ref(), &osm_path, overpass_answer.as_deref())?
+        refresh_snapshot(
+            old.as_ref(),
+            &osm_path,
+            overpass_answer.as_deref(),
+            new_only,
+        )?
     } else {
         OsmSnapshot::load(&osm_path).with_context(|| {
             format!(
@@ -155,15 +168,21 @@ fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Fetches every OSM route again, reports what changed since `previous`, and saves the result
-/// to `path`.
+/// Fetches every OSM route again (with `new_only`, only those `previous` doesn't hold), reports
+/// what changed since `previous`, and saves the result to `path`.
 fn refresh_snapshot(
     previous: Option<&OsmSnapshot>,
     path: &Path,
     overpass_answer: Option<&Path>,
+    new_only: bool,
 ) -> anyhow::Result<OsmSnapshot> {
     let ids = previous.map(|s| s.routes().iter().map(|r| r.id).collect());
-    let fresh = fetch_osm(ids, overpass_answer)?;
+    let keep = if new_only {
+        Some(previous.context("--new-routes-only needs a previous snapshot")?)
+    } else {
+        None
+    };
+    let fresh = fetch_osm(ids, overpass_answer, keep)?;
     if let Some(old) = previous {
         print_osm_changes(old, &fresh);
     }
@@ -177,7 +196,7 @@ fn refresh_snapshot(
     Ok(fresh)
 }
 
-/// Fetches the 36 route sequences (or reads them from `saved`) and builds the straight-line
+/// Fetches the 38 route sequences (or reads them from `saved`) and builds the straight-line
 /// network from them.
 fn fetch_tfl_network(saved: Option<&Path>) -> anyhow::Result<Network> {
     let client = Client::from_env(USER_AGENT);
@@ -282,11 +301,13 @@ fn cross_check(network: &Network, routes: &[(Line, RouteSequence)]) -> anyhow::R
 
 /// Fetches every route relation of our lines from OSM. The list of relations comes from
 /// `overpass_answer` if given, otherwise from Overpass; if every server fails, `known_ids` (the
-/// previous snapshot's) are used instead. Fails if `overpass_answer` can't be read or parsed, or
-/// if a line ends up with no route, for example when the previous snapshot predates it.
+/// previous snapshot's) are used instead. A listed relation that `keep` holds is copied from it
+/// rather than fetched. Fails if `overpass_answer` can't be read or parsed, or if a line ends up
+/// with no route, for example when the previous snapshot predates it.
 fn fetch_osm(
     known_ids: Option<Vec<u64>>,
     overpass_answer: Option<&Path>,
+    keep: Option<&OsmSnapshot>,
 ) -> anyhow::Result<OsmSnapshot> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .user_agent(USER_AGENT)
@@ -307,10 +328,23 @@ fn fetch_osm(
             }
         },
     };
-    println!("Fetching {} OSM routes (one a second)…", ids.len());
-
     let mut snapshot = OsmSnapshot::default();
+    let mut to_fetch = Vec::new();
     for id in ids {
+        match keep.and_then(|old| kept_route(old, id)) {
+            Some((route, ways)) => snapshot.insert(route, ways),
+            None => to_fetch.push(id),
+        }
+    }
+    if keep.is_some() {
+        println!(
+            "Kept {} OSM routes from the snapshot",
+            snapshot.routes().len()
+        );
+    }
+    println!("Fetching {} OSM routes (one a second)…", to_fetch.len());
+
+    for id in to_fetch {
         let url = format!("{OSM_API}/relation/{id}/full.json");
         tracing::info!(%url, "fetching OSM route");
         let Some(body) = fetch_relation(&agent, &url)? else {
@@ -335,6 +369,22 @@ fn fetch_osm(
         bail!("no OSM routes for {}", missing.join(", "));
     }
     Ok(snapshot)
+}
+
+/// Returns route `id` and its track ways from `snapshot`, or `None` if it doesn't hold it.
+fn kept_route(snapshot: &OsmSnapshot, id: u64) -> Option<(OsmRoute, Vec<OsmWay>)> {
+    let route = snapshot.routes().iter().find(|r| r.id == id)?.clone();
+    let ways = route
+        .ways
+        .iter()
+        .filter_map(|&way| {
+            snapshot.way(way).map(|points| OsmWay {
+                id: way,
+                points: points.to_vec(),
+            })
+        })
+        .collect();
+    Some((route, ways))
 }
 
 /// Fetches one relation from the OSM API, retrying busy or failing servers a few times.
@@ -599,6 +649,35 @@ mod tests {
         let ids = read_overpass_answer(&path);
         let _ = std::fs::remove_file(&path);
         assert_eq!(ids.expect("a valid answer"), [3, 7]);
+    }
+
+    #[test]
+    fn kept_routes_carry_their_ways() {
+        let mut old = OsmSnapshot::default();
+        let point = |lat| LatLon { lat, lon: -0.1 };
+        let route = OsmRoute {
+            id: 7,
+            version: 3,
+            line: Line::Dlr,
+            name: "DLR: Bank → Lewisham".to_owned(),
+            ways: vec![11, 12],
+            stops: Vec::new(),
+        };
+        let ways = [
+            OsmWay {
+                id: 11,
+                points: vec![point(51.50), point(51.49)],
+            },
+            OsmWay {
+                id: 12,
+                points: vec![point(51.49), point(51.48)],
+            },
+        ];
+        old.insert(route.clone(), ways.clone());
+        let (kept, kept_ways) = kept_route(&old, 7).expect("route 7 is in the snapshot");
+        assert_eq!(kept, route);
+        assert_eq!(kept_ways, ways);
+        assert!(kept_route(&old, 8).is_none());
     }
 
     #[test]

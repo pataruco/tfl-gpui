@@ -386,6 +386,47 @@ mod tests {
     }
 
     #[test]
+    fn dlr_train_reads_as_dlr() {
+        // A DLR prediction as TfL sends it: no train number, no location, a station-wide id.
+        let prediction = |naptan: &str, eta: i64| tube_core::Prediction {
+            id: "-1339701865".to_owned(),
+            vehicle_id: String::new(),
+            naptan_id: naptan.to_owned(),
+            station_name: "Somewhere DLR Station".to_owned(),
+            line_id: "dlr".to_owned(),
+            platform_name: None,
+            destination_naptan_id: Some("940GZZDLBEC".to_owned()),
+            destination_name: Some("Beckton DLR Station".to_owned()),
+            towards: None,
+            current_location: String::new(),
+            time_to_station: Some(eta),
+            expected_arrival: at(eta),
+        };
+        let geometry = geometry();
+        let trains = tube_core::group_trains(
+            &[
+                prediction("940GZZDLCUS", 60),
+                prediction("940GZZDLPRE", 180),
+            ],
+            geometry.network(),
+        );
+        assert_eq!(trains.len(), 1);
+        let moving = MovingTrain {
+            train: trains[0].clone(),
+            motion: None,
+        };
+        assert_eq!(
+            train_tooltip(&geometry, &moving, now()),
+            Tooltip::Train {
+                line: Line::Dlr,
+                destination: Some("Beckton".to_owned()),
+                next: Some("Custom House (for ExCel) · 1 min".to_owned()),
+            }
+        );
+        assert_eq!(Line::Dlr.full_name(), "DLR");
+    }
+
+    #[test]
     fn station_shows_display_name_and_lines_in_order() {
         let geometry = geometry();
         let view = viewport(&geometry, OXFORD_CIRCUS);

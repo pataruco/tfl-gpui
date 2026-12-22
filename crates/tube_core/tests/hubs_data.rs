@@ -1,4 +1,4 @@
-//! Interchange connectors (M12a) on the committed `data/network.json`: thin lines joining the
+//! Interchange connectors (M12a, M12b) on the committed `data/network.json`: thin lines joining the
 //! capsules of stations in one complex.
 
 use std::collections::BTreeSet;
@@ -60,14 +60,21 @@ fn connectors_among(geometry: &Geometry, ids: &[&str], viewport: &Viewport) -> u
 
 #[test]
 fn every_complex_is_joined_once() {
-    // 25 complexes with two or more stations: a station fewer links than stations each.
-    // Paddington's four take 3, Liverpool Street's and Whitechapel's three take 2: 29 in all.
+    // 30 complexes with two or more stations: a station fewer links than stations each.
+    // Paddington's four take 3; Liverpool Street's, Whitechapel's, Canary Wharf's and
+    // Stratford's three take 2: 36 in all. M12a had 25 and 29; the DLR (M12b) joins Bank,
+    // Canning Town, Custom House, Shadwell and West Ham, and is a third station at Canary Wharf
+    // and Stratford.
     let geometry = &*GEOMETRY;
     for zoom in [11.0, 14.0, 16.5] {
-        assert_eq!(geometry.hub_connectors(&view(zoom)).len(), 29, "z{zoom}");
+        assert_eq!(geometry.hub_connectors(&view(zoom)).len(), 36, "z{zoom}");
     }
     let paddington = ["940GZZLUPAC", "940GZZLUPAH", "910GPADTLL", "910GPADTON"];
     assert_eq!(connectors_among(geometry, &paddington, &view(14.0)), 3);
+    let canary_wharf = ["940GZZLUCYF", "940GZZDLCAN", "910GCANWHRF"];
+    assert_eq!(connectors_among(geometry, &canary_wharf, &view(14.0)), 2);
+    let bank = ["940GZZLUBNK", "940GZZDLBNK"];
+    assert_eq!(connectors_among(geometry, &bank, &view(14.0)), 1);
     // Every end is the centre of a capsule in the complex.
     let viewport = view(14.0);
     let centres: Vec<ScreenPx> = geometry

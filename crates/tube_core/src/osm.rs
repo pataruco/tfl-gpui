@@ -2,10 +2,11 @@
 //! commit.
 //!
 //! OSM maps every service pattern as a route relation. A Tube one is `route=subway`, tagged
-//! `network=London Underground` and `ref=<line name>`; an Elizabeth line or Overground one is
-//! `route=train` with `ref` the bare line name ("Elizabeth", "Mildmay"). Its `network` tag is no
-//! use for the Overground: most of them say `National Rail`, a few `London Overground`. See
-//! [`line_from_tags`]. A relation's members are the track (ways with an empty role) and the stops
+//! `network=London Underground` and `ref=<line name>`; a DLR one is `route=light_rail`, tagged
+//! `network=Docklands Light Railway` with a service code for `ref` ("B-L"); an Elizabeth line or
+//! Overground one is `route=train` with `ref` the bare line name ("Elizabeth", "Mildmay"). Its
+//! `network` tag is no use for the Overground: most of them say `National Rail`, a few
+//! `London Overground`. See [`line_from_tags`]. A relation's members are the track (ways with an empty role) and the stops
 //! (nodes whose role starts with `stop`), both in running order. Only those, plus each relation's
 //! id, version, line and name, go into the snapshot `data/osm/routes.json`, so builds are
 //! repeatable and need no network. OSM data is © OpenStreetMap contributors, under the ODbL.
@@ -19,9 +20,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::geo::pair;
 use crate::{DataError, LatLon, Line, Mode};
-
-/// The `network` tag of the Tube's route relations.
-const TUBE_NETWORK: &str = "London Underground";
 
 /// The box (south, west, north, east) the rail routes are searched in: Reading to Shenfield.
 /// Overpass keeps a relation with any member inside it; it guards against a line name reused as
@@ -178,22 +176,31 @@ impl OsmSnapshot {
 
 /// Returns the Overpass query listing the route relations of every line in [`Line::ALL`].
 ///
-/// Tags only, no geometry: the Tube's `route=subway` relations, plus the `route=train` relations
+/// Tags only, no geometry: every relation of a mode with an [`Mode::osm_network`] (the Tube's
+/// `route=subway` and the DLR's `route=light_rail` relations), plus the `route=train` relations
 /// whose `ref` is a rail line's [`Line::osm_ref`], inside London's wider box.
 #[must_use]
 pub fn routes_query() -> String {
+    let by_network: String = Mode::ALL
+        .into_iter()
+        .filter_map(|mode| {
+            let network = mode.osm_network()?;
+            Some(format!(
+                "relation[\"route\"=\"{}\"][\"network\"=\"{network}\"];",
+                mode.osm_route()
+            ))
+        })
+        .collect();
     let rail: Vec<&str> = Line::ALL
         .into_iter()
-        .filter(|line| line.mode() != Mode::Tube)
-        .map(Line::osm_ref)
+        .filter(|line| line.mode().osm_network().is_none())
+        .filter_map(Line::osm_ref)
         .collect();
     let (south, west, north, east) = RAIL_BBOX;
     format!(
-        "[out:json][timeout:90];(\
-         relation[\"route\"=\"{subway}\"][\"network\"=\"{TUBE_NETWORK}\"];\
+        "[out:json][timeout:90];({by_network}\
          relation[\"route\"=\"{train}\"][\"ref\"~\"^({refs})$\"]({south},{west},{north},{east});\
          );out tags;",
-        subway = Mode::Tube.osm_route(),
         train = Mode::Overground.osm_route(),
         refs = rail.join("|"),
     )
@@ -203,15 +210,20 @@ pub fn routes_query() -> String {
 /// ours.
 ///
 /// The `route` tag must be the line's mode's ([`Mode::osm_route`]) and `ref` the line's
-/// [`Line::osm_ref`]. The `network` tag isn't checked: [`routes_query`] already asks for the
-/// Tube's, and the rail routes' varies.
+/// [`Line::osm_ref`]. A line with no `ref` of its own (the DLR) is found by its mode's
+/// [`Mode::osm_network`] instead. Otherwise the `network` tag isn't checked: [`routes_query`]
+/// already asks for the Tube's, and the rail routes' varies.
 #[must_use]
 pub fn line_from_tags<S: BuildHasher>(tags: &HashMap<String, String, S>) -> Option<Line> {
     let tag = |key: &str| tags.get(key).map(String::as_str);
-    let (route, reference) = (tag("route")?, tag("ref")?);
-    Line::ALL
-        .into_iter()
-        .find(|line| line.mode().osm_route() == route && line.osm_ref() == reference)
+    let route = tag("route")?;
+    Line::ALL.into_iter().find(|line| {
+        line.mode().osm_route() == route
+            && match line.osm_ref() {
+                Some(reference) => tag("ref") == Some(reference),
+                None => tag("network").is_some() && tag("network") == line.mode().osm_network(),
+            }
+    })
 }
 
 /// Parses the ids of our lines' route relations from an Overpass answer (`out ids` or

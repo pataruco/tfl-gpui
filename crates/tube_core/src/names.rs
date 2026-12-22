@@ -22,13 +22,14 @@ const ALIASES: &[(&str, &str)] = &[
 ];
 
 /// Suffixes TfL puts on station names, in lower case, dropped by [`normalise`].
-const NAME_SUFFIXES: [&str; 2] = [" underground station", " rail station"];
+const NAME_SUFFIXES: [&str; 3] = [" underground station", " dlr station", " rail station"];
 
-/// Reduces a station name to a matching key: lower case, no " Underground Station" or
-/// " Rail Station" suffix, "&" spelled "and", punctuation dropped and spaces collapsed.
+/// Reduces a station name to a matching key: lower case, no " Underground Station",
+/// " DLR Station" or " Rail Station" suffix, "&" spelled "and", punctuation dropped and spaces collapsed.
 ///
 /// `"King's Cross St. Pancras Underground Station"` → `"kings cross st pancras"`,
-/// `"Shepherds Bush Rail Station"` → `"shepherds bush"`.
+/// `"Shepherds Bush Rail Station"` → `"shepherds bush"`,
+/// `"Stratford DLR Station"` → `"stratford"`.
 #[must_use]
 pub fn normalise(name: &str) -> String {
     let lower = name.to_lowercase();
@@ -221,7 +222,35 @@ fn only<T>(mut items: impl Iterator<Item = T>) -> Option<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::{display_destination, display_name};
+    use super::{display_destination, display_name, normalise};
+
+    #[test]
+    fn every_mode_suffix_is_dropped() {
+        assert_eq!(normalise("Stratford DLR Station"), "stratford");
+        assert_eq!(normalise("Stratford Underground Station"), "stratford");
+        assert_eq!(
+            normalise("Stratford (London) Rail Station"),
+            "stratford london"
+        );
+        assert_eq!(
+            normalise("Custom House (for ExCel) DLR Station"),
+            "custom house for excel"
+        );
+        // Only as a suffix.
+        assert_eq!(normalise("DLR Station Road"), "dlr station road");
+    }
+
+    #[test]
+    fn dlr_display_names_keep_their_qualifiers() {
+        for name in [
+            "Cutty Sark (for Maritime Greenwich)",
+            "Custom House (for ExCel)",
+            "King George V",
+            "London City Airport",
+        ] {
+            assert_eq!(display_name(name), name);
+        }
+    }
 
     #[test]
     fn placeholder_destinations_are_dropped() {

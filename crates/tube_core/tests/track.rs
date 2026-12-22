@@ -614,7 +614,8 @@ fn a_relation_that_is_not_a_tube_route_is_skipped() {
 fn parses_route_ids_from_overpass_keeping_our_lines() {
     // The three ways our rail lines are tagged (2026-12-22): the Elizabeth line and most
     // Overground routes say `network=National Rail`, Liberty `network=London Overground` with no
-    // `network:metro`. The DLR (a service code as `ref`) isn't on the map yet.
+    // `network:metro`. The DLR's are `route=light_rail` with a service code as `ref`, found by
+    // their network.
     let answer = r#"{"elements": [
       {"type": "relation", "id": 5, "tags": {"route": "subway", "ref": "Victoria"}},
       {"type": "relation", "id": 3, "tags": {"route": "subway", "ref": "Elizabeth"}},
@@ -629,11 +630,14 @@ fn parses_route_ids_from_overpass_keeping_our_lines() {
       {"type": "relation", "id": 7, "tags": {"route": "train", "ref": "Elizabeth line"}},
       {"type": "relation", "id": 8, "tags": {"route": "train", "ref": "Victoria"}},
       {"type": "relation", "id": 7772554, "tags": {"route": "light_rail",
+        "network": "Docklands Light Railway", "ref": "B-L"}},
+      {"type": "relation", "id": 9, "tags": {"route": "light_rail", "network": "Tramlink"}},
+      {"type": "relation", "id": 10, "tags": {"route": "train",
         "network": "Docklands Light Railway", "ref": "B-L"}}
     ]}"#;
     assert_eq!(
         parse_route_ids(answer).expect("parses"),
-        vec![4, 5, 9_674_325, 9_752_356, 14_773_905]
+        vec![4, 5, 7_772_554, 9_674_325, 9_752_356, 14_773_905]
     );
 }
 
@@ -648,7 +652,7 @@ fn line_from_tags_needs_route_and_ref() {
             .map(|&(k, v)| (k.to_owned(), v.to_owned()))
             .collect()
     };
-    let cases: [(Tags, Option<Line>); 7] = [
+    let cases: [(Tags, Option<Line>); 12] = [
         (
             &[("route", "subway"), ("ref", "Hammersmith & City")],
             Some(Line::HammersmithCity),
@@ -665,6 +669,28 @@ fn line_from_tags_needs_route_and_ref() {
         (&[("route", "train"), ("ref", "Central")], None),
         (&[("ref", "Central")], None),
         (&[("route", "train")], None),
+        // The DLR: by its network, whatever the service code.
+        (
+            &[
+                ("route", "light_rail"),
+                ("network", "Docklands Light Railway"),
+                ("ref", "S-L"),
+            ],
+            Some(Line::Dlr),
+        ),
+        (
+            &[
+                ("route", "light_rail"),
+                ("network", "Docklands Light Railway"),
+            ],
+            Some(Line::Dlr),
+        ),
+        (&[("route", "light_rail"), ("network", "Tramlink")], None),
+        (&[("route", "light_rail"), ("ref", "DLR")], None),
+        (
+            &[("route", "subway"), ("network", "Docklands Light Railway")],
+            None,
+        ),
     ];
     for (pairs, want) in cases {
         assert_eq!(line_from_tags(&tags(pairs)), want, "{pairs:?}");
@@ -679,6 +705,10 @@ fn routes_query_asks_for_every_line() {
         "{query}"
     );
     assert!(
+        query.contains(r#"relation["route"="light_rail"]["network"="Docklands Light Railway"];"#),
+        "{query}"
+    );
+    assert!(
         query.contains(
             r#"relation["route"="train"]["ref"~"^(Elizabeth|Liberty|Lioness|Mildmay|Suffragette|Weaver|Windrush)$"](51.2,-1.1,51.9,0.5);"#
         ),
@@ -689,6 +719,18 @@ fn routes_query_asks_for_every_line() {
         "{query}"
     );
     assert!(!query.contains('\n'), "{query}");
+}
+
+#[test]
+fn a_dlr_relation_from_the_osm_api_is_kept() {
+    let dlr = FULL_RELATION.replace(
+        r#""route": "subway", "ref": "Hammersmith & City""#,
+        r#""route": "light_rail", "network": "Docklands Light Railway", "ref": "B-L""#,
+    );
+    let (route, _) = parse_full_relation(&dlr, 99)
+        .expect("parses")
+        .expect("a DLR route");
+    assert_eq!(route.line, Line::Dlr);
 }
 
 #[test]

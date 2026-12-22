@@ -8,6 +8,13 @@
 //! grouping: their location text is always blank (so they're placed by time alone), they
 //! predict up to two hours ahead (so far predictions are dropped), and a train's predictions
 //! can run on into its next trip (so its timeline ends at the first long gap).
+//!
+//! The DLR has all three, and no train numbers either: its trains are rebuilt from the times
+//! of its predictions along the line (see the `dlr` module).
+
+mod dlr;
+
+pub use dlr::{DLR_NO_THROUGH, DLR_ONE_WAY};
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -47,7 +54,8 @@ const NEAR_DUPLICATE_WINDOW_S: f64 = 60.0;
 /// minute apart. Two real trains with the same id and destination are many minutes apart.
 const TWO_TRAINS_GAP_S: f64 = 180.0;
 
-/// How far ahead, in seconds, an Elizabeth line or Overground prediction may be and still count.
+/// How far ahead, in seconds, a DLR, Elizabeth line or Overground prediction may be and still
+/// count.
 ///
 /// These lines predict up to two hours ahead; a train whose next stop is further off than this
 /// hasn't set out yet, and would only sit parked short of that stop. The Tube's own predictions
@@ -58,7 +66,9 @@ pub const RAIL_HORIZON_S: i64 = 1800;
 /// train.
 ///
 /// After a longer gap the same train is on its next trip (an Elizabeth line train due in 10 s
-/// and next in 88 min), so its timeline ends there.
+/// and next in 88 min), so its timeline ends there. DLR trains end at a much shorter gap of
+/// their own between neighbouring stations (see the `dlr` module); only DLR predictions to a
+/// destination off the DLR, grouped as one train, end at this one.
 pub const TRIP_GAP_S: f64 = 900.0;
 
 /// A station a train is due at, and when.
@@ -75,7 +85,8 @@ pub struct Stop {
 pub struct Train {
     /// The line it runs on: the line most of its predictions were listed under.
     pub line: Line,
-    /// TfL's train number (not unique on its own).
+    /// TfL's train number (not unique on its own). The DLR has none, so its trains get a
+    /// made-up one, `dlr:<destination id>:<first stop id>`, unique in one poll only.
     pub vehicle_id: String,
     /// Where it terminates, if TfL says. Falls back to TfL's `towards` text, which can be a
     /// placeholder: use [`crate::display_destination`] to show it.
@@ -83,6 +94,10 @@ pub struct Train {
     /// Where TfL says it is now.
     pub location: Location,
     /// Ids of the predictions it was built from, for matching trains between polls.
+    ///
+    /// A DLR prediction's id names its station, not its train, so a DLR train has keys made of
+    /// its destination, stops and arrival times instead, which the same train shares from one
+    /// poll to the next.
     pub prediction_ids: Vec<String>,
     /// Stations it's due at, soonest first; the first is its next stop.
     pub timeline: Vec<Stop>,
@@ -167,15 +182,20 @@ struct Record<'a> {
 /// core station ([`Network::core_platform`]), where TfL lists the same train too. An id
 /// `network` doesn't place on the line stays as it is.
 ///
-/// Elizabeth line and Overground predictions more than [`RAIL_HORIZON_S`] ahead are dropped
-/// first, and each of their trains' stops end at the first gap longer than [`TRIP_GAP_S`]. The
-/// Tube's predictions are all kept.
+/// DLR, Elizabeth line and Overground predictions more than [`RAIL_HORIZON_S`] ahead are dropped
+/// first. Elizabeth line and Overground trains' stops end at the first gap longer than
+/// [`TRIP_GAP_S`]. The Tube's predictions are all kept.
+///
+/// DLR predictions carry no train number, so the grouping steps above don't apply to them.
+/// Their trains are rebuilt per destination from the order of their arrival times along the
+/// line, end at the first gap of more than five minutes between neighbouring stations, and get
+/// made-up ids of the form `dlr:<destination id>:<first stop id>` (see the `dlr` module).
 ///
 /// Predictions for lines this app doesn't know are skipped.
 #[must_use]
 pub fn group_trains(predictions: &[Prediction], network: &Network) -> Vec<Train> {
     let mut records: Vec<Record<'_>> = Vec::new();
-    let mut seen: HashMap<(&str, &str, Timestamp), usize> = HashMap::new();
+    let mut seen: HashMap<(&str, &str, Timestamp, &str), usize> = HashMap::new();
     for prediction in predictions {
         let Some(line) = Line::from_id(&prediction.line_id) else {
             continue;
@@ -183,10 +203,17 @@ pub fn group_trains(predictions: &[Prediction], network: &Network) -> Vec<Train>
         if beyond_horizon(prediction, line) {
             continue;
         }
+        // DLR predictions all have a blank train number: two trains due at one station at once
+        // are told apart by where they're going.
+        let towards = match line {
+            Line::Dlr => prediction.destination_naptan_id.as_deref().unwrap_or(""),
+            _ => "",
+        };
         let key = (
             prediction.vehicle_id.as_str(),
             prediction.naptan_id.as_str(),
             prediction.expected_arrival,
+            towards,
         );
         let own = network
             .station(&StationId::new(prediction.naptan_id.as_str()))
@@ -207,8 +234,10 @@ pub fn group_trains(predictions: &[Prediction], network: &Network) -> Vec<Train>
         }
     }
 
+    let (dlr, others): (Vec<&Record<'_>>, Vec<&Record<'_>>) =
+        records.iter().partition(|r| r.lines.contains(&Line::Dlr));
     let mut groups: BTreeMap<(String, String, String), Vec<&Record<'_>>> = BTreeMap::new();
-    for record in &records {
+    for record in others {
         let p = record.prediction;
         // Dummy ids cover many trains, so only for them does location text split the group.
         let location = if is_dummy_id(&p.vehicle_id) {
@@ -242,6 +271,7 @@ pub fn group_trains(predictions: &[Prediction], network: &Network) -> Vec<Train>
         }
     }
     merge_near_duplicates(&mut trains);
+    trains.extend(dlr::dlr_trains(&dlr, network));
     trains.sort_by(|a, b| {
         (a.line, &a.vehicle_id, a.timeline[0].eta).cmp(&(b.line, &b.vehicle_id, b.timeline[0].eta))
     });
@@ -328,13 +358,13 @@ fn merge_near_duplicates(trains: &mut Vec<Train>) {
 }
 
 /// True for the lines whose predictions reach far ahead and run on into a train's next trip:
-/// the Elizabeth line and the Overground.
+/// the DLR, the Elizabeth line and the Overground.
 fn is_rail(line: Line) -> bool {
     line.mode() != Mode::Tube
 }
 
-/// True if `prediction`, listed under `line`, is an Elizabeth line or Overground prediction more
-/// than [`RAIL_HORIZON_S`] ahead.
+/// True if `prediction`, listed under `line`, is a DLR, Elizabeth line or Overground prediction
+/// more than [`RAIL_HORIZON_S`] ahead.
 fn beyond_horizon(prediction: &Prediction, line: Line) -> bool {
     is_rail(line)
         && prediction

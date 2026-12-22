@@ -10,7 +10,7 @@ use crate::geo::pair;
 use crate::{DataError, LatLon, Line, RouteSequence, StopPoint};
 
 /// Suffixes TfL puts on station names, dropped to get the everyday name.
-const STATION_SUFFIXES: [&str; 2] = [" Underground Station", " Rail Station"];
+const STATION_SUFFIXES: [&str; 3] = [" Underground Station", " DLR Station", " Rail Station"];
 
 /// Station names whose " Station" isn't part of the name, where TfL left out the usual suffix
 /// (the Windrush's `9100NWCRELL1`). A bare " Station" can't be dropped everywhere: think of
@@ -80,8 +80,8 @@ const CORE_PLATFORMS: [(&str, &str); 2] =
 /// The Elizabeth line's core platforms at the termini in [`CORE_PLATFORMS`].
 const CORE_PLATFORM_NAMES: [&str; 2] = ["A", "B"];
 
-/// A station's NaPTAN id, such as `940GZZLUOXC` (Oxford Circus) or `910GSTFD` (Stratford's
-/// Elizabeth line and Overground platforms).
+/// A station's NaPTAN id, such as `940GZZLUOXC` (Oxford Circus), `940GZZDLSTD` (Stratford's DLR
+/// platforms) or `910GSTFD` (Stratford's Elizabeth line and Overground platforms).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct StationId(String);
@@ -115,8 +115,8 @@ impl fmt::Display for StationId {
 pub struct Station {
     /// The station's NaPTAN id.
     pub id: StationId,
-    /// Everyday name, such as `"Oxford Circus"`: TfL's name without its " Underground Station"
-    /// or " Rail Station" suffix.
+    /// Everyday name, such as `"Oxford Circus"`: TfL's name without its " Underground Station",
+    /// " DLR Station" or " Rail Station" suffix.
     pub name: String,
     /// Where the station is.
     pub pos: LatLon,
@@ -515,8 +515,10 @@ fn one_per_line<T: Serialize>(items: &[T]) -> Result<String, serde_json::Error> 
     Ok(out)
 }
 
-/// Drops TfL's " Underground Station" or " Rail Station" suffix:
+/// Drops TfL's " Underground Station", " DLR Station" or " Rail Station" suffix.
+///
 /// `"Oxford Circus Underground Station"` → `"Oxford Circus"`,
+/// `"Canary Wharf DLR Station"` → `"Canary Wharf"`,
 /// `"London Paddington Rail Station"` → `"London Paddington"`.
 #[must_use]
 pub fn everyday_name(name: &str) -> &str {

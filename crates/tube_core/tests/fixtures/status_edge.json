@@ -85,5 +85,12 @@
     "lineStatuses": [
       { "statusSeverity": 1, "statusSeverityDescription": "Closed", "reason": "Not a Tube line." }
     ]
+  },
+  {
+    "id": "tram",
+    "name": "Tram",
+    "lineStatuses": [
+      { "statusSeverity": 1, "statusSeverityDescription": "Closed", "reason": "Not on the map." }
+    ]
   }
 ]

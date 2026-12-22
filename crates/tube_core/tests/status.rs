@@ -141,6 +141,7 @@ fn not_now_entry_still_counts() {
 
 #[test]
 fn unknown_id_ignored_and_missing_lines_absent() {
+    // "tram" is no line on the map. "dlr" was unknown too until M12b put the DLR on the map.
     let map = worst(&fixture("status_edge.json"));
     let lines: Vec<Line> = map.keys().copied().collect();
     assert_eq!(
@@ -153,8 +154,10 @@ fn unknown_id_ignored_and_missing_lines_absent() {
             Line::Jubilee,
             Line::Victoria,
             Line::WaterlooCity,
+            Line::Dlr,
         ]
     );
+    assert_eq!(map[&Line::Dlr].description, "Closed");
 }
 
 #[test]
@@ -179,12 +182,19 @@ fn live_tube_fixture_covers_the_tube_lines() {
 
 #[test]
 fn live_fixture_covers_all_lines() {
-    // `/Line/Mode/tube,dlr,elizabeth-line,overground/Status` (2026-12-22): 19 entries; the DLR's
-    // is ignored until it is on the map.
+    // `/Line/Mode/tube,dlr,elizabeth-line,overground/Status` (2026-12-22), what `status_path()`
+    // asks for since M12b: 19 entries, one per line on the map, no more.
     let entries = fixture("status_modes.json");
     assert_eq!(entries.len(), 19);
+    let mut ids: Vec<&str> = entries.iter().map(|e| e.id.as_str()).collect();
+    ids.sort_unstable();
+    let mut want: Vec<&str> = Line::ALL.iter().map(|line| line.id()).collect();
+    want.sort_unstable();
+    assert_eq!(ids, want);
     let map = worst(&entries);
     assert_eq!(map.len(), Line::ALL.len());
+    assert_eq!(map[&Line::Dlr].description, "Good Service");
+    assert_eq!(map[&Line::Victoria].description, "Minor Delays");
     for line in Line::ALL {
         let state = &map[&line];
         assert!(!state.description.is_empty(), "{line:?}");
@@ -199,22 +209,28 @@ fn live_fixture_covers_all_lines() {
 fn status_request_asks_for_every_mode_on_the_map() {
     assert_eq!(
         status_path(),
-        "/Line/Mode/tube,elizabeth-line,overground/Status"
+        "/Line/Mode/tube,dlr,elizabeth-line,overground/Status"
     );
 }
 
 #[test]
-fn live_status_of_every_line() {
-    // What `status_path()` returned (2026-12-22): one entry per line on the map, no more.
+fn live_status_of_every_line_but_the_dlr() {
+    // What `status_path()` returned in M12a (2026-12-22), before the DLR's mode was asked for:
+    // one entry per line on the map but the DLR, whose status stays unknown.
     let entries = fixture("status_lines.json");
     assert_eq!(entries.len(), 18);
     let mut ids: Vec<&str> = entries.iter().map(|e| e.id.as_str()).collect();
     ids.sort_unstable();
-    let mut want: Vec<&str> = Line::ALL.iter().map(|line| line.id()).collect();
+    let mut want: Vec<&str> = Line::ALL
+        .iter()
+        .filter(|&&line| line != Line::Dlr)
+        .map(|line| line.id())
+        .collect();
     want.sort_unstable();
     assert_eq!(ids, want);
     let map = worst(&entries);
-    assert_eq!(map.len(), Line::ALL.len());
+    assert_eq!(map.len(), Line::ALL.len() - 1);
+    assert!(!map.contains_key(&Line::Dlr));
     assert_eq!(map[&Line::District].description, "Minor Delays");
     assert_eq!(map[&Line::Windrush].description, "Minor Delays");
     assert_eq!(map[&Line::Elizabeth].description, "Good Service");
