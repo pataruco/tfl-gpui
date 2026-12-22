@@ -71,6 +71,6 @@ pub use track::{
     distance_m, warp_join,
 };
 pub use trains::{
-    RAIL_HORIZON_S, Stop, TRIP_GAP_S, TrackPos, Train, group_trains, place, progress_after_leaving,
-    progress_between,
+    DLR_NO_THROUGH, DLR_ONE_WAY, RAIL_HORIZON_S, Stop, TRIP_GAP_S, TrackPos, Train, group_trains,
+    place, progress_after_leaving, progress_between,
 };

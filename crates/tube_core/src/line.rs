@@ -1,5 +1,5 @@
-//! The lines on the map: the 11 London Underground lines, the Elizabeth line and the 6 London
-//! Overground lines, with their TfL ids, modes and colours.
+//! The lines on the map: the 11 London Underground lines, the DLR, the Elizabeth line and the 6
+//! London Overground lines, with their TfL ids, modes and colours.
 
 use std::fmt;
 
@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 /// One line on the map.
 ///
 /// Serializes as TfL's line id, for example `"hammersmith-city"`. The declaration order is the
-/// map's line order (panel rows, tie-breaks, draw order): the Tube lines, then the Elizabeth line,
-/// then the Overground lines, each group alphabetical.
+/// map's line order (panel rows, tie-breaks, draw order): the Tube lines, then the DLR, then the
+/// Elizabeth line, then the Overground lines, each group alphabetical.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Line {
@@ -35,6 +35,9 @@ pub enum Line {
     Victoria,
     /// The Waterloo & City line.
     WaterlooCity,
+    /// The Docklands Light Railway: Bank and Tower Gateway – Lewisham, Beckton, Woolwich Arsenal
+    /// and Stratford.
+    Dlr,
     /// The Elizabeth line.
     Elizabeth,
     /// The Liberty line (London Overground): Romford – Upminster.
@@ -58,6 +61,8 @@ pub enum Line {
 pub enum Mode {
     /// The London Underground.
     Tube,
+    /// The Docklands Light Railway, one line that is a mode of its own at TfL.
+    Dlr,
     /// The Elizabeth line, a mode of its own at TfL.
     ElizabethLine,
     /// The London Overground.
@@ -66,13 +71,14 @@ pub enum Mode {
 
 impl Mode {
     /// Every mode, in line order.
-    pub const ALL: [Self; 3] = [Self::Tube, Self::ElizabethLine, Self::Overground];
+    pub const ALL: [Self; 4] = [Self::Tube, Self::Dlr, Self::ElizabethLine, Self::Overground];
 
     /// Returns the mode's id in the TfL Unified API, as in `/Line/Mode/{ids}/Status`.
     #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::Tube => "tube",
+            Self::Dlr => "dlr",
             Self::ElizabethLine => "elizabeth-line",
             Self::Overground => "overground",
         }
@@ -83,6 +89,7 @@ impl Mode {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Tube => "Underground",
+            Self::Dlr => "DLR",
             Self::ElizabethLine => "Elizabeth line",
             Self::Overground => "Overground",
         }
@@ -100,7 +107,20 @@ impl Mode {
     pub const fn osm_route(self) -> &'static str {
         match self {
             Self::Tube => "subway",
+            Self::Dlr => "light_rail",
             Self::ElizabethLine | Self::Overground => "train",
+        }
+    }
+
+    /// Returns the `network` tag that marks this mode's route relations in OpenStreetMap, or
+    /// `None` where it doesn't: the Elizabeth line's and the Overground's relations mostly say
+    /// `National Rail`, so they're found by [`Line::osm_ref`] instead.
+    #[must_use]
+    pub const fn osm_network(self) -> Option<&'static str> {
+        match self {
+            Self::Tube => Some("London Underground"),
+            Self::Dlr => Some("Docklands Light Railway"),
+            Self::ElizabethLine | Self::Overground => None,
         }
     }
 }
@@ -112,8 +132,9 @@ impl fmt::Display for Mode {
 }
 
 impl Line {
-    /// Every line, in line order: the Tube lines, the Elizabeth line, then the Overground lines.
-    pub const ALL: [Self; 18] = [
+    /// Every line, in line order: the Tube lines, the DLR, the Elizabeth line, then the
+    /// Overground lines.
+    pub const ALL: [Self; 19] = [
         Self::Bakerloo,
         Self::Central,
         Self::Circle,
@@ -125,6 +146,7 @@ impl Line {
         Self::Piccadilly,
         Self::Victoria,
         Self::WaterlooCity,
+        Self::Dlr,
         Self::Elizabeth,
         Self::Liberty,
         Self::Lioness,
@@ -149,6 +171,7 @@ impl Line {
             Self::Piccadilly => "piccadilly",
             Self::Victoria => "victoria",
             Self::WaterlooCity => "waterloo-city",
+            Self::Dlr => "dlr",
             Self::Elizabeth => "elizabeth",
             Self::Liberty => "liberty",
             Self::Lioness => "lioness",
@@ -180,6 +203,7 @@ impl Line {
             Self::Piccadilly => "Piccadilly",
             Self::Victoria => "Victoria",
             Self::WaterlooCity => "Waterloo & City",
+            Self::Dlr => "DLR",
             Self::Elizabeth => "Elizabeth line",
             Self::Liberty => "Liberty",
             Self::Lioness => "Lioness",
@@ -191,7 +215,8 @@ impl Line {
     }
 
     /// Returns the name with "line" after it, as a title: `"Victoria line"`,
-    /// `"Hammersmith & City line"`, and `"Elizabeth line"` once, not twice.
+    /// `"Hammersmith & City line"`, `"Elizabeth line"` once, not twice, and `"DLR"`, whose name
+    /// is already a railway's.
     #[must_use]
     pub const fn full_name(self) -> &'static str {
         match self {
@@ -206,6 +231,7 @@ impl Line {
             Self::Piccadilly => "Piccadilly line",
             Self::Victoria => "Victoria line",
             Self::WaterlooCity => "Waterloo & City line",
+            Self::Dlr => "DLR",
             Self::Elizabeth => "Elizabeth line",
             Self::Liberty => "Liberty line",
             Self::Lioness => "Lioness line",
@@ -231,6 +257,7 @@ impl Line {
             | Self::Piccadilly
             | Self::Victoria
             | Self::WaterlooCity => Mode::Tube,
+            Self::Dlr => Mode::Dlr,
             Self::Elizabeth => Mode::ElizabethLine,
             Self::Liberty
             | Self::Lioness
@@ -244,11 +271,15 @@ impl Line {
     /// Returns the `ref` tag of the line's route relations in OpenStreetMap, such as
     /// `"Hammersmith & City"` or `"Elizabeth"`. The relations' `route` tag is
     /// [`Mode::osm_route`] of the line's [`Line::mode`].
+    ///
+    /// `None` for the DLR: its relations' `ref` is a service code such as `"B-L"` (Bank –
+    /// Lewisham), and the line is the whole of its mode's [`Mode::osm_network`].
     #[must_use]
-    pub const fn osm_ref(self) -> &'static str {
+    pub const fn osm_ref(self) -> Option<&'static str> {
         match self {
-            Self::Elizabeth => "Elizabeth",
-            other => other.name(),
+            Self::Dlr => None,
+            Self::Elizabeth => Some("Elizabeth"),
+            other => Some(other.name()),
         }
     }
 
@@ -266,9 +297,9 @@ impl Line {
     /// the District (Gunnersbury – Richmond). Every line shares track with itself.
     ///
     /// Deep-tube lines that only meet at interchanges never share: their tunnels are separate,
-    /// however close they run. The same goes for the Elizabeth line and the Overground lines
-    /// outside those two stretches: they run on tracks of their own beside the Tube and beside
-    /// each other (OpenStreetMap shares no track between them).
+    /// however close they run. The same goes for the DLR, the Elizabeth line and the Overground
+    /// lines outside those two stretches: they run on tracks of their own beside the Tube and
+    /// beside each other (OpenStreetMap shares no track between them).
     #[must_use]
     pub fn shares_track_with(self, other: Self) -> bool {
         use Line::{
@@ -293,8 +324,8 @@ impl Line {
 
     /// Returns the line's colour as `0xRRGGBB`.
     ///
-    /// Tube values are TfL's line-diagram colours; the Elizabeth line and Overground values are
-    /// TfL's digital colours. Two Overground lines reuse a Tube colour (Windrush is the Central's
+    /// Tube values are TfL's line-diagram colours; the DLR, Elizabeth line and Overground values
+    /// are TfL's digital colours. Two Overground lines reuse a Tube colour (Windrush is the Central's
     /// red, Weaver the Metropolitan's maroon), as at TfL; [`Line::is_hollow`] tells them apart.
     /// The API doesn't expose colours, so they're fixed here; OpenStreetMap's `colour` tags differ
     /// slightly and aren't used.
@@ -312,6 +343,7 @@ impl Line {
             Self::Piccadilly => 0x0000_19A8,
             Self::Victoria => 0x0000_98D8,
             Self::WaterlooCity => 0x0093_CEBA,
+            Self::Dlr => 0x0000_AFAD,
             Self::Elizabeth => 0x0069_50A1,
             Self::Liberty => 0x0061_686B,
             Self::Lioness => 0x00FF_A600,
@@ -339,8 +371,8 @@ mod tests {
         for line in Line::ALL {
             assert_eq!(Line::from_id(line.id()), Some(line));
         }
-        // The DLR isn't on the map yet.
-        assert_eq!(Line::from_id("dlr"), None);
+        assert_eq!(Line::from_id("dlr"), Some(Line::Dlr));
+        assert_eq!(Line::from_id("tram"), None);
         assert_eq!(Line::from_id("elizabeth"), Some(Line::Elizabeth));
         assert_eq!(Line::from_id("windrush"), Some(Line::Windrush));
     }
@@ -354,18 +386,21 @@ mod tests {
         assert_eq!(
             (
                 count(Mode::Tube),
+                count(Mode::Dlr),
                 count(Mode::ElizabethLine),
                 count(Mode::Overground)
             ),
-            (11, 1, 6)
+            (11, 1, 1, 6)
         );
-        assert_eq!(Line::ALL[11], Line::Elizabeth);
+        assert_eq!(Line::ALL[11], Line::Dlr);
+        assert_eq!(Line::ALL[12], Line::Elizabeth);
     }
 
     #[test]
     fn modes_list_every_line_once_in_order() {
         let listed: Vec<Line> = Mode::ALL.into_iter().flat_map(Mode::lines).collect();
         assert_eq!(listed, Line::ALL);
+        assert_eq!(Mode::Dlr.lines().collect::<Vec<_>>(), [Line::Dlr]);
         assert_eq!(
             Mode::ElizabethLine.lines().collect::<Vec<_>>(),
             [Line::Elizabeth]
@@ -378,16 +413,37 @@ mod tests {
         assert_eq!(Line::Victoria.mode(), Mode::Tube);
         assert_eq!(Line::Elizabeth.mode(), Mode::ElizabethLine);
         assert_eq!(Line::Mildmay.mode(), Mode::Overground);
+        assert_eq!(Line::Dlr.mode(), Mode::Dlr);
         assert_eq!(
             Mode::ALL.map(Mode::id),
-            ["tube", "elizabeth-line", "overground"]
+            ["tube", "dlr", "elizabeth-line", "overground"]
         );
-        assert_eq!(Line::HammersmithCity.osm_ref(), "Hammersmith & City");
-        assert_eq!(Line::Elizabeth.osm_ref(), "Elizabeth");
+        assert_eq!(Line::HammersmithCity.osm_ref(), Some("Hammersmith & City"));
+        assert_eq!(Line::Elizabeth.osm_ref(), Some("Elizabeth"));
         assert_eq!(Line::Elizabeth.name(), "Elizabeth line");
-        assert_eq!(Line::Weaver.osm_ref(), "Weaver");
+        assert_eq!(Line::Weaver.osm_ref(), Some("Weaver"));
+        assert_eq!(Line::Dlr.osm_ref(), None);
         assert_eq!(Mode::Tube.osm_route(), "subway");
+        assert_eq!(Mode::Dlr.osm_route(), "light_rail");
         assert_eq!(Mode::Overground.osm_route(), "train");
+        assert_eq!(
+            Mode::ALL.map(Mode::osm_network),
+            [
+                Some("London Underground"),
+                Some("Docklands Light Railway"),
+                None,
+                None
+            ]
+        );
+        // Every line is found by its ref, or is the only line of a mode found by its network.
+        for line in Line::ALL {
+            assert!(
+                line.osm_ref().is_some()
+                    || (line.mode().osm_network().is_some() && line.mode().lines().count() == 1),
+                "{line}"
+            );
+        }
+        assert!(!Line::Dlr.is_hollow());
         let hollow: Vec<Line> = Line::ALL.into_iter().filter(|l| l.is_hollow()).collect();
         assert_eq!(
             hollow,
@@ -404,7 +460,7 @@ mod tests {
 
     #[test]
     fn full_names_say_line_once() {
-        for line in Line::ALL {
+        for line in Line::ALL.into_iter().filter(|&l| l != Line::Dlr) {
             let full = line.full_name();
             assert!(full.starts_with(line.name()), "{full}");
             assert!(
@@ -415,6 +471,7 @@ mod tests {
         assert_eq!(Line::WaterlooCity.full_name(), "Waterloo & City line");
         assert_eq!(Line::Elizabeth.full_name(), "Elizabeth line");
         assert_eq!(Line::Windrush.full_name(), "Windrush line");
+        assert_eq!(Line::Dlr.full_name(), "DLR");
     }
 
     #[test]
@@ -429,7 +486,8 @@ mod tests {
             .filter(|l| !l.is_hollow())
             .map(Line::colour)
             .collect();
-        assert_eq!(solid.len(), 12);
+        assert_eq!(solid.len(), 13);
+        assert_eq!(Line::Dlr.colour(), 0x0000_AFAD);
         let hollow: HashSet<u32> = Line::ALL
             .into_iter()
             .filter(|l| l.is_hollow())
@@ -458,6 +516,9 @@ mod tests {
         assert!(!Line::Suffragette.shares_track_with(Line::District));
         assert!(!Line::Mildmay.shares_track_with(Line::Windrush));
         assert!(!Line::Lioness.shares_track_with(Line::Mildmay));
+        for other in Line::ALL.into_iter().filter(|&l| l != Line::Dlr) {
+            assert!(!Line::Dlr.shares_track_with(other), "DLR / {other}");
+        }
     }
 
     #[test]

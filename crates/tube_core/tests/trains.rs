@@ -1,14 +1,16 @@
 //! Tests for turning TfL predictions into placed trains (milestone M4).
 
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::LazyLock;
 
 use jiff::{SignedDuration, Timestamp};
 use tube_core::{
-    Geometry, Line, LiveState, LiveStatus, Location, Mode, NameIndex, Network, Prediction,
-    RAIL_HORIZON_S, ScreenPx, StationId, Stop, TRIP_GAP_S, Train, Viewport, arrivals_path,
-    display_destination, everyday_name, group_trains, parse_location, parse_predictions, place,
-    point_along, progress_after_leaving, progress_between,
+    DLR_NO_THROUGH, DLR_ONE_WAY, Geometry, Line, LiveState, LiveStatus, Location, Mode, NameIndex,
+    Network, Prediction, RAIL_HORIZON_S, ScreenPx, StationId, Stop, TRIP_GAP_S, Train, Viewport,
+    arrivals_path, display_destination, everyday_name, group_trains, match_trains, parse_location,
+    parse_predictions, parse_route_sequence, place, point_along, progress_after_leaving,
+    progress_between,
 };
 
 const GREEN_PARK: &str = "940GZZLUGPK";
@@ -390,15 +392,16 @@ fn one_arrivals_request_for_every_line() {
     assert_eq!(
         path,
         "/Line/bakerloo,central,circle,district,hammersmith-city,jubilee,metropolitan,northern,\
-         piccadilly,victoria,waterloo-city,elizabeth,liberty,lioness,mildmay,suffragette,weaver,\
-         windrush/Arrivals"
+         piccadilly,victoria,waterloo-city,dlr,elizabeth,liberty,lioness,mildmay,suffragette,\
+         weaver,windrush/Arrivals"
     );
 }
 
 #[test]
 fn all_lines_fixture_has_every_line() {
+    // Every line but the DLR, which the M12a capture left out.
     let records = fixture(ALL_LINES);
-    for line in Line::ALL {
+    for line in Line::ALL.into_iter().filter(|&l| l != Line::Dlr) {
         assert!(
             records.iter().any(|p| p.line_id == line.id()),
             "no {line:?} predictions"
@@ -1081,4 +1084,523 @@ fn windrush_keeps_its_line_at_clapham_junction() {
     let pos = place(&trains[0], &NETWORK, &names, now()).expect("placed");
     assert_eq!(pos.line, Line::Windrush);
     assert_eq!(pos.to.as_str(), "910GCLPHMJ1");
+}
+
+// --- M12b: the DLR ---
+
+/// `/Line/{all 19 lines}/Arrivals` (2026-12-22 09:57 UTC): its 255 DLR predictions, whole.
+const DLR_CAPTURE: &str = "arrivals_dlr.json";
+
+/// `/Line/dlr/Arrivals` twice, 30 s apart (TfL's timestamps 13:25:11 and 13:25:41 UTC on
+/// 2026-12-22), whole.
+const DLR_POLLS: [&str; 2] = ["arrivals_dlr_poll1.json", "arrivals_dlr_poll2.json"];
+
+const BANK: &str = "940GZZDLBNK";
+const LEWISHAM: &str = "940GZZDLLEW";
+const ELVERSON_ROAD: &str = "940GZZDLELV";
+const DEPTFORD_BRIDGE: &str = "940GZZDLDEP";
+const GREENWICH: &str = "940GZZDLGRE";
+const WESTFERRY: &str = "940GZZDLWFE";
+const WEST_INDIA_QUAY: &str = "940GZZDLWIQ";
+const CANARY_WHARF: &str = "940GZZDLCAN";
+const LIMEHOUSE: &str = "940GZZDLLIM";
+const POPLAR: &str = "940GZZDLPOP";
+const EAST_INDIA: &str = "940GZZDLEIN";
+const CANNING_TOWN: &str = "940GZZDLCGT";
+const WEST_SILVERTOWN: &str = "940GZZDLWSV";
+const WOOLWICH_ARSENAL: &str = "940GZZDLWLA";
+
+/// A DLR prediction as TfL sends it: no train number, no location, and an id that names the
+/// station (every prediction there has it), not the train.
+fn dlr(naptan: &str, eta: i64, destination: &str) -> Prediction {
+    let name = |id: &str| {
+        let station = NETWORK.station(&StationId::new(id)).expect("a DLR station");
+        format!("{} DLR Station", station.name)
+    };
+    Prediction {
+        id: format!("id-{naptan}"),
+        vehicle_id: String::new(),
+        naptan_id: naptan.to_owned(),
+        station_name: name(naptan),
+        line_id: "dlr".to_owned(),
+        platform_name: Some("Platform 2".to_owned()),
+        destination_naptan_id: Some(destination.to_owned()),
+        destination_name: Some(name(destination)),
+        towards: None,
+        current_location: String::new(),
+        time_to_station: Some(eta),
+        expected_arrival: at(eta),
+    }
+}
+
+/// Each train's id and its stops as (station, seconds from now).
+fn shapes(trains: &[Train]) -> Vec<(String, Vec<(&str, i64)>)> {
+    trains
+        .iter()
+        .map(|t| {
+            let stops = t
+                .timeline
+                .iter()
+                .map(|s| (s.station.as_str(), s.eta.duration_since(now()).as_secs()))
+                .collect();
+            (t.vehicle_id.clone(), stops)
+        })
+        .collect()
+}
+
+#[test]
+fn dlr_trains_follow_arrival_times() {
+    // Two Bank trains on the Lewisham branch. One is due at Elverson Road, then Deptford Bridge;
+    // the other is past Deptford Bridge, due at Greenwich before anything due at Deptford Bridge
+    // could get there. The first reaches Greenwich after it.
+    let trains = group(&[
+        dlr(ELVERSON_ROAD, 60, BANK),
+        dlr(DEPTFORD_BRIDGE, 180, BANK),
+        dlr(GREENWICH, 100, BANK),
+        dlr(GREENWICH, 300, BANK),
+    ]);
+    assert_eq!(
+        shapes(&trains),
+        [
+            (
+                format!("dlr:{BANK}:{ELVERSON_ROAD}"),
+                vec![
+                    (ELVERSON_ROAD, 60),
+                    (DEPTFORD_BRIDGE, 180),
+                    (GREENWICH, 300)
+                ]
+            ),
+            (format!("dlr:{BANK}:{GREENWICH}"), vec![(GREENWICH, 100)]),
+        ]
+    );
+    for train in &trains {
+        assert_eq!(train.line, Line::Dlr);
+        assert_eq!(train.destination.as_deref(), Some("Bank"));
+        assert_eq!(train.location, Location::Unknown);
+    }
+}
+
+#[test]
+fn dlr_trains_are_matched_by_their_own_keys() {
+    // TfL's DLR prediction ids name stations, so two trains passing Greenwich share one. The
+    // trains' keys come from their stops and times instead, and they share none.
+    let trains = group(&[
+        dlr(ELVERSON_ROAD, 60, BANK),
+        dlr(DEPTFORD_BRIDGE, 180, BANK),
+        dlr(GREENWICH, 100, BANK),
+        dlr(GREENWICH, 300, BANK),
+    ]);
+    assert_eq!(trains.len(), 2);
+    let keys = |t: &Train| t.prediction_ids.clone();
+    for train in &trains {
+        assert!(
+            keys(train)
+                .iter()
+                .all(|k| k.starts_with("dlr:940GZZDLBNK:"))
+        );
+        assert!(!keys(train).iter().any(|k| k.starts_with("id-")));
+    }
+    assert!(
+        !keys(&trains[0])
+            .iter()
+            .any(|k| keys(&trains[1]).contains(k))
+    );
+    assert_eq!(match_trains(&trains[..1], &trains[1..]), []);
+
+    // The same train in the next poll, 30 s on and running 20 s late, is found again.
+    let later = group(&[
+        dlr(ELVERSON_ROAD, 50, BANK),
+        dlr(DEPTFORD_BRIDGE, 170, BANK),
+        dlr(GREENWICH, 290, BANK),
+    ]);
+    assert_eq!(match_trains(&trains, &later), [(0, 0)]);
+}
+
+#[test]
+fn dlr_trains_due_together_at_one_station_stay_apart() {
+    // Without train numbers, two predictions at one station at one time are told apart by
+    // where they're going.
+    let trains = group(&[dlr(GREENWICH, 60, BANK), dlr(GREENWICH, 60, LEWISHAM)]);
+    assert_eq!(
+        shapes(&trains),
+        [
+            (format!("dlr:{BANK}:{GREENWICH}"), vec![(GREENWICH, 60)]),
+            (format!("dlr:{LEWISHAM}:{GREENWICH}"), vec![(GREENWICH, 60)]),
+        ]
+    );
+}
+
+#[test]
+fn dlr_delta_junction_runs_one_way() {
+    // Towards Bank, trains call at West India Quay; towards Lewisham they run from Westferry
+    // straight to Canary Wharf.
+    let to_bank = group(&[
+        dlr(CANARY_WHARF, 60, BANK),
+        dlr(WEST_INDIA_QUAY, 180, BANK),
+        dlr(WESTFERRY, 300, BANK),
+    ]);
+    assert_eq!(
+        shapes(&to_bank),
+        [(
+            format!("dlr:{BANK}:{CANARY_WHARF}"),
+            vec![(CANARY_WHARF, 60), (WEST_INDIA_QUAY, 180), (WESTFERRY, 300)]
+        )]
+    );
+    let to_lewisham = group(&[
+        dlr(WESTFERRY, 60, LEWISHAM),
+        dlr(CANARY_WHARF, 200, LEWISHAM),
+    ]);
+    assert_eq!(
+        shapes(&to_lewisham),
+        [(
+            format!("dlr:{LEWISHAM}:{WESTFERRY}"),
+            vec![(WESTFERRY, 60), (CANARY_WHARF, 200)]
+        )]
+    );
+}
+
+#[test]
+fn dlr_one_way_stretches_match_tfl_routes() {
+    let mut runs = BTreeSet::new();
+    for name in ["route_dlr_inbound.json", "route_dlr_outbound.json"] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(name);
+        let json = std::fs::read_to_string(&path).expect("fixture readable");
+        let route = parse_route_sequence(&json).expect("fixture parses");
+        for sequence in &route.stop_point_sequences {
+            for pair in sequence.stop_point.windows(2) {
+                runs.insert((pair[0].id.clone(), pair[1].id.clone()));
+            }
+        }
+    }
+    let one_way: Vec<(&str, &str)> = runs
+        .iter()
+        .filter(|(a, b)| !runs.contains(&(b.clone(), a.clone())))
+        .map(|(a, b)| (a.as_str(), b.as_str()))
+        .collect();
+    assert_eq!(one_way, DLR_ONE_WAY);
+}
+
+#[test]
+fn dlr_no_through_matches_tfl_routes() {
+    // Every turn at a DLR junction that no TfL route makes, either way round, and that
+    // `DLR_ONE_WAY` doesn't already rule out.
+    let mut neighbours: HashMap<String, BTreeSet<String>> = HashMap::new();
+    let mut turns = BTreeSet::new();
+    for name in ["route_dlr_inbound.json", "route_dlr_outbound.json"] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(name);
+        let json = std::fs::read_to_string(&path).expect("fixture readable");
+        let route: serde_json::Value = serde_json::from_str(&json).expect("fixture parses");
+        for service in route["orderedLineRoutes"].as_array().expect("routes") {
+            let ids: Vec<String> = service["naptanIds"]
+                .as_array()
+                .expect("ids")
+                .iter()
+                .map(|id| id.as_str().expect("an id").to_owned())
+                .collect();
+            for pair in ids.windows(2) {
+                let (a, b) = (pair[0].clone(), pair[1].clone());
+                neighbours.entry(a.clone()).or_default().insert(b.clone());
+                neighbours.entry(b).or_default().insert(a);
+            }
+            for turn in ids.windows(3) {
+                turns.insert((turn[0].clone(), turn[1].clone(), turn[2].clone()));
+                turns.insert((turn[2].clone(), turn[1].clone(), turn[0].clone()));
+            }
+        }
+    }
+    let runs = |a: &str, b: &str| !DLR_ONE_WAY.contains(&(b, a));
+    let mut never = BTreeSet::new();
+    for (via, around) in &neighbours {
+        for from in around {
+            for to in around {
+                let turn = (from.clone(), via.clone(), to.clone());
+                if from != to && runs(from, via) && runs(via, to) && !turns.contains(&turn) {
+                    never.insert(turn);
+                }
+            }
+        }
+    }
+    let never: Vec<(&str, &str, &str)> = never
+        .iter()
+        .map(|(a, b, c)| (a.as_str(), b.as_str(), c.as_str()))
+        .collect();
+    assert_eq!(never, DLR_NO_THROUGH);
+}
+
+#[test]
+fn dlr_trains_meeting_at_a_junction_keep_their_own_times() {
+    // Towards Woolwich Arsenal, the Stratford International and Bank branches meet at Canning
+    // Town. A Stratford International train is due there in a minute; a Bank train, due at
+    // East India in 20 s, gets there two minutes later. Each keeps its own times beyond.
+    let trains = group(&[
+        dlr(EAST_INDIA, 20, WOOLWICH_ARSENAL),
+        dlr(CANNING_TOWN, 60, WOOLWICH_ARSENAL),
+        dlr(CANNING_TOWN, 140, WOOLWICH_ARSENAL),
+        dlr(WEST_SILVERTOWN, 180, WOOLWICH_ARSENAL),
+        dlr(WEST_SILVERTOWN, 300, WOOLWICH_ARSENAL),
+    ]);
+    assert_eq!(
+        shapes(&trains),
+        [
+            (
+                format!("dlr:{WOOLWICH_ARSENAL}:{CANNING_TOWN}"),
+                vec![(CANNING_TOWN, 60), (WEST_SILVERTOWN, 180)]
+            ),
+            (
+                format!("dlr:{WOOLWICH_ARSENAL}:{EAST_INDIA}"),
+                vec![
+                    (EAST_INDIA, 20),
+                    (CANNING_TOWN, 140),
+                    (WEST_SILVERTOWN, 300)
+                ]
+            ),
+        ]
+    );
+}
+
+#[test]
+fn dlr_lewisham_trains_from_poplar_call_at_west_india_quay() {
+    // Towards Lewisham, a Stratford train runs Poplar → West India Quay → Canary Wharf and a
+    // Bank train Limehouse → Westferry → Canary Wharf. No train runs Poplar → Westferry →
+    // Canary Wharf, though it's as short.
+    let trains = group(&[
+        dlr(POPLAR, 10, LEWISHAM),
+        dlr(WEST_INDIA_QUAY, 90, LEWISHAM),
+        dlr(CANARY_WHARF, 150, LEWISHAM),
+        dlr(LIMEHOUSE, 20, LEWISHAM),
+        dlr(WESTFERRY, 70, LEWISHAM),
+        dlr(CANARY_WHARF, 190, LEWISHAM),
+    ]);
+    assert_eq!(
+        shapes(&trains),
+        [
+            (
+                format!("dlr:{LEWISHAM}:{LIMEHOUSE}"),
+                vec![(LIMEHOUSE, 20), (WESTFERRY, 70), (CANARY_WHARF, 190)]
+            ),
+            (
+                format!("dlr:{LEWISHAM}:{POPLAR}"),
+                vec![(POPLAR, 10), (WEST_INDIA_QUAY, 90), (CANARY_WHARF, 150)]
+            ),
+        ]
+    );
+}
+
+#[test]
+fn dlr_train_listed_twice_at_one_station_is_one() {
+    // TfL lists some trains once for each of two platforms, a second apart (Canary Wharf
+    // towards Lewisham). The second listing isn't another train for the train behind to take.
+    let trains = group(&[
+        dlr(ELVERSON_ROAD, 0, BANK),
+        dlr(DEPTFORD_BRIDGE, 10, BANK),
+        dlr(DEPTFORD_BRIDGE, 60, BANK),
+        dlr(GREENWICH, 100, BANK),
+        dlr(GREENWICH, 101, BANK),
+        dlr(GREENWICH, 240, BANK),
+    ]);
+    assert_eq!(
+        shapes(&trains),
+        [
+            (
+                format!("dlr:{BANK}:{DEPTFORD_BRIDGE}"),
+                vec![(DEPTFORD_BRIDGE, 10), (GREENWICH, 100)]
+            ),
+            (
+                format!("dlr:{BANK}:{ELVERSON_ROAD}"),
+                vec![(ELVERSON_ROAD, 0), (DEPTFORD_BRIDGE, 60), (GREENWICH, 240)]
+            ),
+        ]
+    );
+}
+
+#[test]
+fn dlr_timeline_ends_before_a_long_gap() {
+    // Five minutes between neighbouring stations is the most a DLR train is taken to need;
+    // a later prediction is another train's.
+    let trains = group(&[
+        dlr(ELVERSON_ROAD, 60, BANK),
+        dlr(DEPTFORD_BRIDGE, 361, BANK),
+    ]);
+    assert_eq!(
+        shapes(&trains),
+        [(
+            format!("dlr:{BANK}:{ELVERSON_ROAD}"),
+            vec![(ELVERSON_ROAD, 60)]
+        )]
+    );
+    let trains = group(&[
+        dlr(ELVERSON_ROAD, 60, BANK),
+        dlr(DEPTFORD_BRIDGE, 360, BANK),
+    ]);
+    assert_eq!(trains[0].timeline.len(), 2);
+}
+
+#[test]
+fn dlr_predictions_within_half_a_minute_are_two_trains() {
+    // DLR times come in whole minutes. A train due at Deptford Bridge can't be due at Greenwich
+    // a few seconds later, so the one due there is a train of its own.
+    let trains = group(&[dlr(DEPTFORD_BRIDGE, 60, BANK), dlr(GREENWICH, 61, BANK)]);
+    assert_eq!(trains.len(), 2);
+}
+
+#[test]
+fn dlr_horizon_drops_far_predictions() {
+    let trains = group(&[
+        dlr(LEWISHAM, RAIL_HORIZON_S + 1, BANK),
+        dlr(GREENWICH, 60, BANK),
+    ]);
+    assert_eq!(
+        shapes(&trains),
+        [(format!("dlr:{BANK}:{GREENWICH}"), vec![(GREENWICH, 60)])]
+    );
+}
+
+#[test]
+fn dlr_unknown_destination_is_one_train() {
+    let mut records = vec![dlr(ELVERSON_ROAD, 60, BANK), dlr(GREENWICH, 200, BANK)];
+    for p in &mut records {
+        p.destination_naptan_id = Some("940GZZDLXXX".to_owned());
+    }
+    let trains = group(&records);
+    assert_eq!(trains.len(), 1);
+    assert_eq!(trains[0].vehicle_id, "dlr:940GZZDLXXX");
+    assert_eq!(trains[0].timeline.len(), 2);
+}
+
+#[test]
+fn dlr_capture_builds_whole_trains() {
+    let records = fixture(DLR_CAPTURE);
+    assert!(
+        records.iter().all(|p| p.line_id == "dlr"
+            && p.vehicle_id.is_empty()
+            && p.current_location.is_empty())
+    );
+    let now = captured(&records);
+    let names = NameIndex::new(&NETWORK);
+    let trains = group_trains(&records, &NETWORK);
+    // The design's prototype found 33, but took a station's neighbours on either side as the
+    // stations before it; going by direction of travel (and the minute-sized steps of DLR times)
+    // there are 44. TfL runs about 40 DLR trains at the busiest times.
+    println!("{} DLR trains", trains.len());
+    assert_eq!(trains.len(), 44, "DLR trains in the capture");
+
+    let mut ids: Vec<&str> = trains.iter().map(|t| t.vehicle_id.as_str()).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), trains.len(), "made-up ids are unique");
+
+    let mut used = HashSet::new();
+    let one_way = |a: &StationId, b: &StationId| DLR_ONE_WAY.contains(&(b.as_str(), a.as_str()));
+    for train in &trains {
+        assert_eq!(train.line, Line::Dlr);
+        let destination = train.destination.as_deref().expect("a destination");
+        assert!(!destination.contains("Station"), "{destination}");
+        for stop in &train.timeline {
+            let station = NETWORK.station(&stop.station).expect("a network station");
+            assert!(station.lines.contains(&Line::Dlr), "{}", stop.station);
+            assert!(
+                stop.eta.duration_since(now).as_secs() <= RAIL_HORIZON_S + 60,
+                "{} reaches past the horizon",
+                train.vehicle_id
+            );
+            assert!(
+                used.insert((destination, stop.station.clone(), stop.eta)),
+                "two trains share a prediction: {} at {}",
+                train.vehicle_id,
+                stop.station
+            );
+        }
+        for pair in train.timeline.windows(2) {
+            let (a, b) = (&pair[0].station, &pair[1].station);
+            assert!(
+                NETWORK.neighbours(Line::Dlr, a).contains(b) && !one_way(a, b),
+                "{}: {a} to {b}",
+                train.vehicle_id
+            );
+            let gap = pair[1].eta.duration_since(pair[0].eta).as_secs();
+            assert!((30..=300).contains(&gap), "{}: {gap} s", train.vehicle_id);
+        }
+        for turn in train.timeline.windows(3) {
+            let [a, b, c] = [0, 1, 2].map(|i| turn[i].station.as_str());
+            assert!(
+                !DLR_NO_THROUGH.contains(&(a, b, c)),
+                "{}: {a} → {b} → {c}",
+                train.vehicle_id
+            );
+        }
+        let pos = place(train, &NETWORK, &names, now).expect("every DLR train is placed");
+        assert_eq!(pos.line, Line::Dlr);
+    }
+    // Every destination of the capture has its trains.
+    let mut destinations: Vec<&str> = trains
+        .iter()
+        .filter_map(|t| t.destination.as_deref())
+        .collect();
+    destinations.sort_unstable();
+    destinations.dedup();
+    assert_eq!(
+        destinations,
+        [
+            "Bank",
+            "Beckton",
+            "Canary Wharf",
+            "Lewisham",
+            "Stratford",
+            "Stratford International",
+            "Tower Gateway",
+            "Woolwich Arsenal"
+        ]
+    );
+}
+
+#[test]
+fn dlr_prediction_ids_name_stations() {
+    // Why DLR trains need keys of their own: in each poll, every prediction at a station has
+    // the same id, and the ids stay the same from poll to poll.
+    let polls = DLR_POLLS.map(fixture);
+    for poll in &polls {
+        let mut by_id: HashMap<&str, HashSet<&str>> = HashMap::new();
+        for p in poll {
+            by_id.entry(&p.id).or_default().insert(&p.naptan_id);
+        }
+        assert_eq!(by_id.len(), 45, "one id per DLR station");
+        assert!(by_id.values().all(|stations| stations.len() == 1));
+    }
+    let ids = |poll: &[Prediction]| {
+        let mut ids: Vec<&str> = poll.iter().map(|p| p.id.as_str()).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids.into_iter().map(str::to_owned).collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&polls[0]), ids(&polls[1]));
+}
+
+#[test]
+fn dlr_trains_are_found_again_in_the_next_poll() {
+    let [first, second] = DLR_POLLS.map(|name| group_trains(&fixture(name), &NETWORK));
+    let pairs = match_trains(&first, &second);
+    println!(
+        "{} of {} DLR trains found again ({} before)",
+        pairs.len(),
+        second.len(),
+        first.len()
+    );
+    assert_eq!((first.len(), second.len(), pairs.len()), (43, 44, 40));
+    for (o, n) in pairs {
+        let (old, new) = (&first[o], &second[n]);
+        assert_eq!(old.destination, new.destination);
+        // The train is where it was or further on: its next stop then is still ahead of it,
+        // or it has passed it.
+        let ahead = |t: &Train, id: &StationId| t.timeline.iter().any(|s| &s.station == id);
+        assert!(
+            ahead(old, &new.timeline[0].station) || ahead(new, &old.timeline[0].station),
+            "{} ≠ {}",
+            old.vehicle_id,
+            new.vehicle_id
+        );
+    }
 }

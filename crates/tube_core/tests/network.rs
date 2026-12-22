@@ -1,4 +1,4 @@
-//! Tests for building the network from TfL route sequences (milestones M1 and M12).
+//! Tests for building the network from TfL route sequences (milestones M1, M12a and M12b).
 
 use std::path::{Path, PathBuf};
 
@@ -293,6 +293,70 @@ fn arrivals_ids_resolve_per_line() {
     assert_eq!(Network::same_station("910GSTFD"), "910GSTFD");
 }
 
+// --- The DLR (M12b) ---
+
+fn dlr_network() -> Network {
+    network_from(
+        Line::Dlr,
+        &["route_dlr_inbound.json", "route_dlr_outbound.json"],
+    )
+}
+
+#[test]
+fn dlr_route_has_45_stations_and_6_ends() {
+    let network = dlr_network();
+    assert_eq!((network.stations().len(), network.edges().len()), (45, 47));
+    assert_eq!(
+        ends(&network, Line::Dlr),
+        [
+            "Bank",
+            "Beckton",
+            "Lewisham",
+            "Stratford International",
+            "Tower Gateway",
+            "Woolwich Arsenal"
+        ]
+    );
+    // Stratford is a through station of the Stratford International branch, and Poplar and
+    // Canning Town are junctions.
+    let neighbours = |id: &str| network.neighbours(Line::Dlr, &StationId::new(id)).len();
+    assert_eq!(neighbours("940GZZDLSTD"), 3);
+    assert_eq!(neighbours("940GZZDLPOP"), 4);
+    assert_eq!(neighbours("940GZZDLCGT"), 4);
+}
+
+#[test]
+fn dlr_names_lose_their_suffix() {
+    let network = dlr_network();
+    for s in network.stations() {
+        assert!(!s.name.contains("DLR"), "{}: {}", s.id, s.name);
+        assert!(s.id.as_str().starts_with("940GZZDL"), "{}", s.id);
+    }
+    assert_eq!(station(&network, "940GZZDLCAN").name, "Canary Wharf");
+    assert_eq!(
+        station(&network, "940GZZDLCUS").name,
+        "Custom House (for ExCel)"
+    );
+    assert_eq!(
+        station(&network, "940GZZDLCUT").name,
+        "Cutty Sark (for Maritime Greenwich)"
+    );
+    assert_eq!(everyday_name("Stratford DLR Station"), "Stratford");
+}
+
+#[test]
+fn dlr_stations_keep_their_hub() {
+    let network = dlr_network();
+    let hub = |id: &str| station(&network, id).hub.clone();
+    assert_eq!(hub("940GZZDLBNK").as_deref(), Some("HUBBAN"));
+    assert_eq!(hub("940GZZDLCAN").as_deref(), Some("HUBCAW"));
+    assert_eq!(hub("940GZZDLSTD").as_deref(), Some("HUBSRA"));
+    assert_eq!(hub("940GZZDLTWG").as_deref(), Some("HUBTOG"));
+    // Its topMostParentId is the station itself: no hub.
+    assert_eq!(hub("940GZZDLSIT"), None);
+    assert_eq!(hub("940GZZDLPOP"), None);
+}
+
 #[test]
 fn hubs_survive_saving() {
     let network = rail_network();
@@ -452,7 +516,18 @@ fn interchanges_across_modes_stay_apart() {
         ids.sort_unstable();
         ids
     };
-    assert_eq!(ids("HUBSRA"), ["910GSTFD", "940GZZLUSTD"]);
+    assert_eq!(ids("HUBSRA"), ["910GSTFD", "940GZZDLSTD", "940GZZLUSTD"]);
+    assert_eq!(ids("HUBCAW"), ["910GCANWHRF", "940GZZDLCAN", "940GZZLUCYF"]);
+    assert_eq!(ids("HUBBAN"), ["940GZZDLBNK", "940GZZLUBNK"]);
+    // Tower Gateway is a complex of its own, apart from the Tube's Tower Hill.
+    assert_eq!(ids("HUBTOG"), ["940GZZDLTWG"]);
+    assert_eq!(station(&network, "940GZZLUTWH").hub, None);
+    // The DLR shares no station with another line.
+    for s in network.stations() {
+        if s.lines.contains(&Line::Dlr) {
+            assert_eq!(s.lines, [Line::Dlr], "{}", s.id);
+        }
+    }
     assert_eq!(
         ids("HUBPAD"),
         ["910GPADTLL", "910GPADTON", "940GZZLUPAC", "940GZZLUPAH"]
@@ -508,24 +583,41 @@ fn hubs_group_the_complexes() {
         .filter(|s| s.hub.is_some())
         .count();
     assert_eq!(listed, with_hub);
-    // M12: 25 complexes join two or more stations (Paddington four, Liverpool Street and
-    // Whitechapel three); the Tube's Hammersmith pair is one of them.
+    // M12b: 30 complexes join two or more stations (Paddington four; Liverpool Street,
+    // Whitechapel, Canary Wharf and Stratford three); the Tube's Hammersmith pair is one of
+    // them. M12a had 25; the DLR adds Bank, Canning Town, Custom House, Shadwell and West Ham.
     let shared: Vec<&str> = hubs
         .iter()
         .filter(|(_, s)| s.len() >= 2)
         .map(|(h, _)| *h)
         .collect();
-    assert_eq!(shared.len(), 25, "{shared:?}");
+    assert_eq!(shared.len(), 30, "{shared:?}");
+    assert!(shared.contains(&"HUBBAN"));
     assert!(shared.contains(&"HUBHMS"));
 }
 
 #[test]
 fn committed_counts() {
-    // M12: 272 Tube stations plus 153 Elizabeth line and Overground ids, less the 14 that name
-    // the same platforms as another station; 379 Tube edges and 153 new ones.
+    // M12a: 272 Tube stations plus 153 Elizabeth line and Overground ids, less the 14 that
+    // name the same platforms as another station; 379 Tube edges and 153 new ones. M12b adds
+    // the DLR's 45 stations and 47 edges.
     let network = committed_network();
     assert_eq!(
         (network.stations().len(), network.edges().len()),
-        (411, 532)
+        (456, 579)
+    );
+    let dlr_stations = network
+        .stations()
+        .iter()
+        .filter(|s| s.lines.contains(&Line::Dlr))
+        .count();
+    assert_eq!(dlr_stations, 45);
+    assert_eq!(
+        network
+            .edges()
+            .iter()
+            .filter(|e| e.line == Line::Dlr)
+            .count(),
+        47
     );
 }

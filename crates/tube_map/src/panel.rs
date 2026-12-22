@@ -223,6 +223,18 @@ mod tests {
             .map(line_index)
             .collect();
         assert_eq!(ids, (0..Line::ALL.len()).collect::<Vec<_>>());
-        assert_eq!(line_index(Line::Elizabeth), 11);
+        // M12b: the DLR takes 11, after the Tube lines; the Elizabeth line moved from 11 to 12.
+        assert_eq!(line_index(Line::Dlr), 11);
+        assert_eq!(line_index(Line::Elizabeth), 12);
+    }
+
+    #[test]
+    fn dlr_has_a_header_of_its_own() {
+        let headers: Vec<&str> = Mode::ALL.into_iter().map(Mode::name).collect();
+        assert_eq!(
+            headers,
+            ["Underground", "DLR", "Elizabeth line", "Overground"]
+        );
+        assert_eq!(Mode::Dlr.lines().collect::<Vec<_>>(), [Line::Dlr]);
     }
 }

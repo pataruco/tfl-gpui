@@ -140,17 +140,18 @@ fn shown_at_every_level() {
 
 #[test]
 fn shown_at_every_level_on_every_line() {
-    // M12: 411 stations. Each interchange complex gets one name (rule 5): the 25 complexes with
-    // two or more stations leave 29 unnamed (Paddington 3, Liverpool Street and Whitechapel 2
-    // each, 22 others 1). Same-name pairs outside a complex leave 2 more: the Bakerloo's Edgware
-    // Road and the Weaver's Bethnal Green (the Central's wins the tie on line order, as in a
-    // complex). 380 are named at every level.
+    // M12b: 456 stations. Each interchange complex gets one name (rule 5): the 30 complexes
+    // with two or more stations leave 36 unnamed (Paddington 3; Liverpool Street, Whitechapel,
+    // Canary Wharf and Stratford 2 each; 25 others 1). Same-name pairs outside a complex leave 2
+    // more: the Bakerloo's Edgware Road and the Weaver's Bethnal Green (the Central's wins the
+    // tie on line order, as in a complex). 418 are named at every level. (M12a: 411 stations,
+    // 25 complexes, 31 unnamed, 380 named.)
     let network = DATA.geometry.network();
     let hidden = hidden_twins(network, DUP_M);
-    assert_eq!(hidden.len(), 31, "{hidden:?}");
+    assert_eq!(hidden.len(), 38, "{hidden:?}");
     for z in levels() {
         let placed = DATA.placement.level(z);
-        assert_eq!(placed.len(), 380, "z{z}");
+        assert_eq!(placed.len(), 418, "z{z}");
         let named: HashSet<&StationId> = placed.iter().map(|l| &l.station).collect();
         let unnamed: BTreeSet<StationId> = network
             .stations()
@@ -165,15 +166,23 @@ fn shown_at_every_level_on_every_line() {
         }
         assert!(named.contains(&StationId::new("940GZZLUBLG")), "z{z}");
         assert!(!named.contains(&StationId::new("910GBTHNLGR")), "z{z}");
-        // Who names a complex: the most important station on its own, the Tube on a tie.
+        // Who names a complex: the most important station on its own, the first line in line
+        // order (Tube, DLR, Elizabeth line, Overground) on a tie. The DLR's Canary Wharf,
+        // Canning Town and Shadwell are junctions, so they name theirs; at Custom House the DLR
+        // wins the tie with the Elizabeth line.
         for id in [
             "940GZZLULVT",
             "940GZZLUPAC",
             "940GZZLUEUS",
             "910GSTFD",
             "940GZZLUSBC",
-            "940GZZLUCYF",
+            "940GZZDLCAN",
             "910GHGHI",
+            "940GZZLUBNK",
+            "940GZZLUWHM",
+            "940GZZDLCGT",
+            "940GZZDLSHA",
+            "940GZZDLCUS",
         ] {
             assert!(named.contains(&StationId::new(id)), "{id} z{z}");
         }
@@ -297,13 +306,14 @@ fn importance_and_order() {
     assert_eq!(imp("King's Cross St. Pancras"), 76);
     assert_eq!(imp("Baker Street"), 60);
     assert_eq!(imp("Waterloo"), 59);
-    assert_eq!(imp("Bank"), 43);
+    // M12b: Bank's complex adds the DLR (43 → 53).
+    assert_eq!(imp("Bank"), 53);
     // M12: importance counts the whole complex. Liverpool Street adds the Elizabeth line and
-    // the Weaver (56 → 79), Paddington the Elizabeth line (69), Stratford the Elizabeth line
-    // and the Mildmay (63); every station of a complex scores the same.
+    // the Weaver (56 → 79), Paddington the Elizabeth line (69), Stratford the Elizabeth line,
+    // the Mildmay and (M12b) the DLR (63 → 73); every station of a complex scores the same.
     assert_eq!(imp("Liverpool Street"), 79);
     assert_eq!(imp("Paddington"), 69);
-    assert_eq!(imp("Stratford"), 63);
+    assert_eq!(imp("Stratford"), 73);
     for id in ["940GZZLULVT", "910GLIVSTLL", "910GLIVST"] {
         assert_eq!(importance(network, &StationId::new(id)), 79, "{id}");
     }
@@ -320,7 +330,7 @@ fn importance_and_order() {
         .collect();
     keyed.sort_by(|a, b| order_key(a.0, &a.1, &a.2).cmp(&order_key(b.0, &b.1, &b.2)));
     // A complex's stations share their importance and name, so they come together: the first
-    // four places.
+    // four places. With the DLR, Stratford (73) passes Paddington (69).
     let mut places: Vec<&str> = keyed.iter().map(|k| k.1.as_str()).collect();
     places.dedup();
     assert_eq!(
@@ -328,8 +338,8 @@ fn importance_and_order() {
         [
             "Liverpool Street",
             "King's Cross St. Pancras",
-            "Paddington",
-            "Stratford"
+            "Stratford",
+            "Paddington"
         ]
     );
 }

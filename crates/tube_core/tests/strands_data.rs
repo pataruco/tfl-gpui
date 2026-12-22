@@ -5,7 +5,9 @@
 //! constraints, and 3.62 % overlap at z14. M12 added the Elizabeth line and the Overground:
 //! 154 more corridors, 13 more multi-line ones (the Lioness with the Bakerloo, the Mildmay with
 //! the District) and 12 more junctions, all on the new lines; the Tube's riders, junctions and
-//! violations are unchanged.
+//! violations are unchanged. M12b added the DLR: 53 more corridors, all its own, 6 more junctions
+//! (where its branches part at Canning Town, Poplar, Westferry and Shadwell), 1 covered corridor
+//! (Westferry) and 1 more violation, between two DLR-only corridors.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
@@ -106,12 +108,27 @@ fn structure_matches_prototype() {
     let junctions = t.report.splits.len();
     assert_eq!(
         (t.corridors().len(), multi, t.report.riders.len(), junctions),
-        (498, 94, 4, 41),
+        (551, 94, 4, 47),
         "riders {:#?}",
         t.report.riders
     );
-    assert_eq!(t.report.covers, []);
-    assert_eq!(DATA.layout.violations.len(), 7);
+    // The one covered corridor (rule 7) is the DLR's: east of Westferry its three tracks (to
+    // Poplar, West India Quay and Canary Wharf) run together for 350 m, so after the first split
+    // the third is wholly covered and joins the shared run.
+    let covers: Vec<String> = t.report.covers.iter().map(|c| name(&c.at)).collect();
+    assert_eq!(covers, ["Westferry"]);
+    assert_eq!(DATA.layout.violations.len(), 8);
+    // The DLR bundles with nothing: its corridors and junctions carry it alone.
+    for c in t.ids().filter(|&c| t.lines(c).contains(&Line::Dlr)) {
+        assert_eq!(t.lines(c), &set(&[Line::Dlr]), "{c:?}");
+    }
+    let dlr_junctions = t
+        .report
+        .splits
+        .iter()
+        .filter(|s| s.lines.contains(&Line::Dlr))
+        .count();
+    assert_eq!(dlr_junctions, 6);
 }
 
 #[test]
@@ -276,6 +293,13 @@ fn no_false_merges() {
         (Line::Liberty, Line::District),
         (Line::Weaver, Line::Elizabeth),
         (Line::Mildmay, Line::Windrush),
+        // M12b: the DLR runs beside these on track of its own.
+        (Line::Dlr, Line::District),
+        (Line::Dlr, Line::Elizabeth),
+        (Line::Dlr, Line::Jubilee),
+        (Line::Dlr, Line::HammersmithCity),
+        (Line::Dlr, Line::Mildmay),
+        (Line::Dlr, Line::Windrush),
     ] {
         for c in t.ids() {
             let lines = t.lines(c);
@@ -549,16 +573,28 @@ fn overlap_budget() {
 }
 
 #[test]
-fn overlap_budget_all_lines() {
-    // M12 measured 5.64 % with the Elizabeth line and the Overground. The extra is separate
+fn overlap_budget_without_the_dlr() {
+    // M12a measured 5.64 % with the Elizabeth line and the Overground. The extra is separate
     // tracks running within 2.5 px of each other at z14 (about 15 m), mostly beside a shared
     // station: the Elizabeth line by the Central, the H&C and the Weaver, the Mildmay by the
     // Windrush (which share only junction track, so they don't bundle), the Suffragette and the
     // Liberty by the District. The Lioness and the Mildmay bundle with the Bakerloo and the
-    // District where they share track, so they don't add to it.
+    // District where they share track, so they don't add to it. M12b keeps this budget for
+    // every line but the DLR, so adding the DLR can't hide a change elsewhere.
+    let share = overlap(14, |line| line != Line::Dlr);
+    println!("overlap without the DLR at z14: {:.2} %", share * 100.0);
+    assert!(share <= 0.0575, "overlap at z14 is {:.2} %", share * 100.0);
+}
+
+#[test]
+fn overlap_budget_all_lines() {
+    // M12b measured 6.27 % with the DLR. The DLR shares track with no other line, but runs on
+    // its own track right beside the Elizabeth line from Pudding Mill Lane into Stratford and
+    // beside the Jubilee from Stratford to Canning Town (the old North London line): DLR/Elizabeth
+    // 0.54 % and DLR/Jubilee 0.27 % of all line pixels, DLR/Mildmay 0.06 % at Stratford.
     let share = overlap(14, |_| true);
     println!("overlap at z14: {:.2} %", share * 100.0);
-    assert!(share <= 0.0575, "overlap at z14 is {:.2} %", share * 100.0);
+    assert!(share <= 0.064, "overlap at z14 is {:.2} %", share * 100.0);
 }
 
 #[test]

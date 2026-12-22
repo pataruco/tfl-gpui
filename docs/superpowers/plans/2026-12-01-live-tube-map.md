@@ -893,6 +893,99 @@ drawing styles from stacked strokes · GPUI borders as hollow swatches.
 
 ---
 
+### Task M12b: The DLR
+
+> **As built.** The spec's "DLR trains" section is the reference, with the M12b notes under
+> "Facts", "Grouping", "Station names", "Line panel" and "Interchanges and the Overground".
+> Claude implemented it (2026-12-22) in two stages.
+> - **Line.** `Line::Dlr` after Waterloo & City (`Line::ALL` has 19): id `dlr`, name and full
+>   name "DLR", `#00AFAD`, solid. `Mode::Dlr` sits between `Tube` and `ElizabethLine`, so the
+>   status URL is `/Line/Mode/tube,dlr,elizabeth-line,overground/Status`, the arrivals URL has 19
+>   ids and the panel has a "DLR" header with no panel code changed.
+> - **Build.** `Line::osm_ref` is now an `Option` (none for the DLR, whose OSM `ref` is a service
+>   code); `Mode::osm_network` replaces the Tube network constant, and `line_from_tags` and
+>   `routes_query` find the DLR by `route=light_rail` and `network=Docklands Light Railway`.
+>   `build_network` gained `--new-routes-only` (with `--refresh-osm`): it fetches only relations
+>   the snapshot lacks, so the Tube and rail data stayed unchanged. 456 stations,
+>   579 edges; all 47 DLR edges are curved.
+> - **Stations and names.** Both name strippers drop " DLR Station". Hubs come from
+>   `topMostParentId` with no new code: 30 complexes, 36 connectors. The DLR shares no track
+>   (`shares_track_with` unchanged; `SLOT_ORDER` gains it after Waterloo & City). By the existing
+>   one-name-per-hub rule, Canary Wharf, Canning Town and Shadwell are now named at their DLR
+>   capsule, and Custom House reads "Custom House (for ExCel)".
+> - **Trains.** `group_trains` sends DLR predictions to `trains::dlr`. Per destination, the way
+>   trains run there is a tree: `DLR_ONE_WAY` holds the Delta junction's two one-way stretches
+>   and `DLR_NO_THROUGH` the 25 turns at junctions no TfL route makes (both checked against the
+>   route sequences), so no station has two shortest ways to any destination. Stations are taken
+>   furthest first and their predictions joined to the trains coming in: from one station before,
+>   soonest first, a train wherever a station's soonest prediction beats the one before by
+>   `MIN_LEG_S` (30 s); where branches meet, each train takes the prediction nearest
+>   `TYPICAL_LEG_S` (120 s) on, and a prediction left over starts a train, one per branch. At
+>   most `MAX_LEG_S` (300 s) a stop. A train TfL lists twice at one station (once per platform,
+>   a second apart) counts once. The dedup key gains the destination for DLR predictions, whose
+>   `vehicleId` is always blank.
+> - **Review fixes.** A review found that branches meeting at a junction could swap or lose
+>   trains (the soonest prediction there failed the head check against the other branch), and
+>   that Poplar → Westferry looked like a way to Lewisham. On the 09:57 capture one train
+>   changed: the Canning Town arrival at +901 s now ends the Stratford International train
+>   (Star Lane +841 s, 60 s on) instead of the Bank train (East India +601 s, 300 s on). Counts
+>   stayed at 44 trains and 43/44/40 matched between polls.
+> - **Matching between polls.** TfL's DLR prediction ids name stations (45 ids, one per
+>   station, the same every poll), so `match_trains` on them would pair any two trains passing
+>   one station. DLR trains carry made-up keys instead (destination, station and 60 s time
+>   window); 40 of 44 trains were found again between two live polls 30 s apart, so DLR trains
+>   glide like the others. Unmatched ones (mostly where TfL's own times jump) appear in place.
+> - **Placing and hover.** By time alone, like the rail lines. Hover shows "DLR", "To Beckton"
+>   and the next stop; nothing in `tube_map` changed but tests.
+> - **Re-baselined** (old → new, with reasons, in the build notes): stations and edges, complexes,
+>   connectors, named stations, Bank and Stratford importance, strand counts and violations, and
+>   the all-lines overlap budget 5.75 % → 6.4 % (the DLR runs beside the Elizabeth line and the
+>   Jubilee near Stratford; a new test keeps 5.75 % for every other line).
+> - **Not done:** where a train comes into a junction station from is guessed (`by_time` takes
+>   any neighbour that isn't its next stop), as for the rail lines. The one-name-per-hub outcome
+>   at Canary Wharf, Canning Town and Shadwell wants the user's eye.
+
+**You'll see:** the DLR in turquoise with its trains, joined to the Tube at Bank, Stratford,
+Canary Wharf and the rest; a "DLR" header in the panel.
+**Learn:** rebuilding identity from data that has none · checking an assumption (stable ids) against
+live data before relying on it.
+
+**Files:**
+- Create: `crates/tube_core/src/trains/dlr.rs`; fixtures `route_dlr_{inbound,outbound}.json`,
+  `arrivals_dlr.json`, `arrivals_dlr_poll{1,2}.json`
+- Modify: `crates/tube_core/src/{line.rs, network.rs, osm.rs, tfl.rs, names.rs, trains.rs, lib.rs, strands/mod.rs, strands/layout.rs, bin/build_network.rs}`
+- Modify: `crates/tube_map/src/{panel.rs, hover.rs}` (tests only)
+- Regenerate: `data/network.json`, `data/osm/routes.json`
+
+**Interfaces (as built):**
+- `Line::Dlr`, `Mode::Dlr`, `Mode::osm_network`, `Line::osm_ref -> Option<&str>`.
+- `DLR_ONE_WAY: [(&str, &str); 2]`, `DLR_NO_THROUGH: [(&str, &str, &str); 25]`; DLR
+  `Train::vehicle_id` is `dlr:<destination>:<first stop>`, `:2` after it for a second train
+  starting there.
+
+- [ ] **Step 1: Write the failing tests:**
+
+  | Test | Input | Assert |
+  |---|---|---|
+  | `dlr_route_has_45_stations_and_6_ends` | DLR route sequences | 45 stations, 47 edges, 6 ends |
+  | `dlr_trains_follow_arrival_times` | Bank trains at Elverson Road, Deptford Bridge, Greenwich | 2 trains; the later one reaches Greenwich after the other |
+  | `dlr_delta_junction_runs_one_way` | Canary Wharf → Westferry and back | via West India Quay to Bank, straight to Lewisham |
+  | `dlr_trains_are_matched_by_their_own_keys` | the same train 30 s on | found again; two trains at one station aren't |
+  | `dlr_prediction_ids_name_stations` | two live polls | 45 ids, one per station, the same in both |
+  | `dlr_capture_builds_whole_trains` | 255 live predictions | 44 trains, adjacent stops 30–300 s apart, all placed |
+  | `dlr_trains_are_found_again_in_the_next_poll` | two live polls 30 s apart | 40 of 44 matched, same destination |
+  | `dlr_train_reads_as_dlr` | hover a DLR train | "DLR", "Beckton", "Custom House (for ExCel) · 1 min" |
+
+- [ ] **Step 2: Run them.** Run: `cargo test --workspace` — Expected: FAIL.
+- [ ] **Step 3: Implement**, re-baselining pinned counts with the reason for each change.
+- [ ] **Step 4: Run them.** Expected: PASS.
+- [ ] **Step 5: Look.** Run: `cargo run -p tube_map` — Expected: DLR trains moving on every
+  branch, gliding from poll to poll; Bank, Stratford and Canary Wharf joined by connectors; a
+  "DLR" header in the panel.
+- [ ] **Step 6: Commit.** `git commit -m "feat: the DLR"`
+
+---
+
 ## Final verification (end to end)
 
 - [ ] The "Definition of done" checks pass, and a final pass over the Rust guidelines checklist finds

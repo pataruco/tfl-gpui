@@ -43,7 +43,7 @@ use crate::{Line, StationId};
 /// Every line is listed: rule 5 only picks express-rider hosts from here. The Mildmay sits next
 /// to the District and the Lioness next to the Bakerloo, the lines whose track they share; the
 /// lines that bundle with nothing come last.
-pub const SLOT_ORDER: [Line; 18] = [
+pub const SLOT_ORDER: [Line; 19] = [
     Line::Metropolitan,
     Line::HammersmithCity,
     Line::Circle,
@@ -57,6 +57,7 @@ pub const SLOT_ORDER: [Line; 18] = [
     Line::Northern,
     Line::Victoria,
     Line::WaterlooCity,
+    Line::Dlr,
     Line::Elizabeth,
     Line::Liberty,
     Line::Suffragette,

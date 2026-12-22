@@ -150,7 +150,7 @@ pub fn parse_route_sequence(json: &str) -> Result<RouteSequence, DataError> {
 }
 
 /// The path of the line status request for every mode on the map:
-/// `/Line/Mode/tube,elizabeth-line,overground/Status`.
+/// `/Line/Mode/tube,dlr,elizabeth-line,overground/Status`.
 #[must_use]
 pub fn status_path() -> String {
     let modes: Vec<&str> = Mode::ALL.iter().map(|mode| mode.id()).collect();
@@ -226,8 +226,8 @@ impl Client {
 
     /// Fetches live arrival predictions for `lines` in one request (`/Line/{ids}/Arrivals`).
     ///
-    /// For all 18 lines that's about 8,500 predictions: ~330 KB gzipped, ~8 MB of JSON. Half
-    /// are Elizabeth line and Overground predictions more than 30 minutes ahead, which
+    /// For all 19 lines that's about 8,700 predictions (some 250 of them the DLR's): ~330 KB
+    /// gzipped, ~8 MB of JSON. Half are Elizabeth line and Overground predictions more than 30 minutes ahead, which
     /// [`crate::group_trains`] drops; TfL has no way to leave them out of the response.
     ///
     /// # Errors
@@ -238,7 +238,7 @@ impl Client {
     }
 
     /// Fetches the current status of every line of every mode on the map in one request
-    /// (`/Line/Mode/tube,elizabeth-line,overground/Status`): 18 lines, about 1.1 KB gzipped.
+    /// (`/Line/Mode/tube,dlr,elizabeth-line,overground/Status`): 19 lines, about 1.2 KB gzipped.
     ///
     /// # Errors
     ///

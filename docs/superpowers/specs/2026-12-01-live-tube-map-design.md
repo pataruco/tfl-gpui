@@ -26,11 +26,12 @@ only.
 | Shared track | Lines that share track drawn side by side, like the Tube map | builder |
 | Station names | Drawn on the map when zoomed in (zoom ≥ 14), never overlapping | builder |
 | Code style | [Microsoft Pragmatic Rust Guidelines](https://github.com/microsoft/rust-guidelines): lints, canonical error structs, documented constants, `tracing`, `mimalloc` | builder |
-| Lines | The 11 Tube lines for v1; M12a adds the Elizabeth line and the 6 Overground lines (Liberty, Lioness, Mildmay, Suffragette, Weaver, Windrush) as separate lines; the DLR is M12b | proposal, then builder |
-| Line order (M12a) | The 11 Tube lines as before, then the Elizabeth line, then the Overground lines alphabetically (a slot for the DLR after the Tube in M12b) | builder |
+| Lines | The 11 Tube lines for v1; M12a adds the Elizabeth line and the 6 Overground lines (Liberty, Lioness, Mildmay, Suffragette, Weaver, Windrush) as separate lines; M12b adds the DLR | proposal, then builder |
+| Line order (M12a, M12b) | The 11 Tube lines as before, then the DLR (M12b), then the Elizabeth line, then the Overground lines alphabetically | builder |
 | New colours (M12a) | TfL's official values; the Overground drawn hollow (a double line, as on the TfL map), the Elizabeth line solid | builder |
 | Interchanges (M12a) | Each mode keeps its own station and capsule; stations of one complex are joined by a thin connector and share one name | builder |
-| Panel (M12a) | Small mode headers: Underground, Elizabeth line, Overground | builder |
+| Panel (M12a, M12b) | Small mode headers: Underground, DLR (M12b), Elizabeth line, Overground | builder |
+| DLR (M12b) | `dlr`, "DLR", `#00AFAD`, solid; its trains are rebuilt from arrival times along the line, per destination (see "DLR trains") | user |
 | Layout | Geographic only | proposal |
 | Repo shape | Cargo workspace: `tube_core` (no GPUI) + `tube_map` (the GPUI app) | proposal |
 | Station/track data | Generated once into a committed `data/network.json` | proposal |
@@ -40,7 +41,8 @@ only.
 ## Goals, non-goals, anti-goals
 
 **Goals**
-- A macOS app showing the 11 Tube lines (and, from M12a, the Elizabeth line and the Overground) on
+- A macOS app showing the 11 Tube lines (and, from M12a, the Elizabeth line and the Overground, and
+  from M12b the DLR) on
   a real map: line colours, stations, and trains that glide along the real track, refreshed from
   TfL every 30 s.
 - Real track curves; shared track drawn side by side; station names when zoomed in; pan and zoom
@@ -50,8 +52,8 @@ only.
 
 **Non-goals (v1)**
 - Linux/Windows builds, packaging, code signing, distribution, a per-user API-key flow.
-- The DLR, until M12b: its predictions carry no `vehicleId` and no location, so trains need a builder
-  of their own. (The Elizabeth line and the Overground came in M12a.)
+- Other modes: trams, buses, National Rail beyond the Elizabeth line and the Overground. (The
+  Elizabeth line and the Overground came in M12a, the DLR in M12b.)
 - A schematic view.
 - A line order that never crosses at junctions (a research problem — see LOOM by Bast & Brosi).
 - Map or widget crates (`gpui-maps`, `ely-maps`, `gpui-component`) — they'd do the learning for you.
@@ -119,6 +121,18 @@ only.
   `topMostParentId`: a `HUB…` id names an interchange complex (Paddington's four stations are
   `HUBPAD`). A few arrivals use another id of the same complex than the route
   (`910GWCHAPEL` for the Elizabeth line's `910GWCHAPXR`, and Farringdon, Abbey Wood, New Cross).
+- **M12b (checked live 2026-12-22).** The DLR: line id and mode `dlr`, name "DLR". The arrivals URL
+  takes 19 ids; status comes from `/Line/Mode/tube,dlr,elizabeth-line,overground/Status`. DLR
+  predictions have a blank `vehicleId`, `currentLocation` and `towards`, names ending
+  " DLR Station", and times in whole minutes (to a second or two). Their `id` is not a
+  train's: in four polls about a minute apart, every prediction at a station had the same id, one of
+  45, unchanged from poll to poll. The route sequences run two stretches of the Delta junction one
+  way only: Westferry → Canary Wharf (Bank to Lewisham, under the junction) and West India Quay →
+  Westferry (the other way); every other stretch is run both ways. In OSM the DLR is
+  `route=light_rail` with `network=Docklands Light Railway` (12 relations); its `ref` is a
+  service code such as `B-L`, not the line. DLR stations join the hubs of their complexes (Bank,
+  Canary Wharf, Canning Town, Custom House, Shadwell, Stratford, West Ham); Tower Gateway is a hub
+  of its own, apart from Tower Hill.
 - Credit: "Powered by TfL Open Data" plus Ordnance Survey / Geomni lines — confirm the exact wording on
   TfL's transport-data terms page.
 - Colours aren't in the API. TfL line-diagram values (via TfL's forum — verify): Bakerloo `#B26313` ·
@@ -143,7 +157,9 @@ trimmed result is committed as `data/osm/routes.json` and only refreshed on requ
 from TfL's (Central `#e42313` vs `#DC241F`) — keep TfL's. From M12a one Overpass query lists both
 the Tube relations and the `route=train` relations whose `ref` is one of the new lines (Elizabeth,
 Liberty, Lioness, Mildmay, Suffragette, Weaver, Windrush) inside 51.2,−1.1,51.9,0.5; a relation
-belongs to a line by its `route` and `ref` tags (`osm::line_from_tags`).
+belongs to a line by its `route` and `ref` tags (`osm::line_from_tags`). M12b: the DLR's relations
+are found by `route=light_rail` and `network=Docklands Light Railway` (`Mode::osm_network`), as it
+has no line `ref` (`Line::osm_ref` is `None`).
 
 **OSM tiles** — `https://tile.openstreetmap.org/{z}/{x}/{y}.png`. Desktop apps are allowed with a
 distinct, stable User-Agent (app name and version; a contact is optional, and as built in M11 the
@@ -248,6 +264,9 @@ as data changes, not rewrites.
    (M12a: TfL lists a Windrush train's Clapham Junction arrival under the Mildmay too, at
    `910GCLPHMJC`), then the line first in `Line` order.
 6. Match trains between polls by shared prediction `id`s (stable across refreshes), not by `vehicleId`.
+
+M12b: DLR predictions skip rules 3 to 5 (rule 6 matches them by made-up keys); see "DLR trains". In rule 2 they also need the same
+destination, since every DLR `vehicleId` is blank.
 
 ### Placing a train
 For each train in a snapshot (progress = fraction of the path's length):
@@ -431,7 +450,8 @@ light hold (HOLD = 6) and the repair step.
    - Real qualifiers stay: "Kensington (Olympia)".
    - Six names change on today's data: Edgware Road ×2, Hammersmith ×2, Paddington (H&C
      Line)-Underground, Shepherd's Bush (Central).
-   - M12a: the stored name has already lost " Underground Station" or " Rail Station". "(London)"
+   - M12a: the stored name has already lost " Underground Station" or " Rail Station" (M12b: or
+     " DLR Station"). "(London)"
      goes too ("Stratford (London)" → "Stratford"); "London " goes only from Euston, Liverpool
      Street and Paddington (the termini that occur; "London Bridge" stays); "Shepherds Bush" is
      spelled "Shepherd's Bush" and "New Cross ELL" "New Cross". "(Olympia)", "(Berks)" and
@@ -624,15 +644,15 @@ Lists the lines, their live status and a show/hide toggle (M10).
 2. **Rows.** One per line, in `Line` order: colour swatch, name, worst status, and a box that is
    filled when the line is shown. A hidden line's row is dimmed. Clicking a row toggles its line.
    Hovering a row shows TfL's reasons, if any, in a tooltip. M12a: a small muted header starts
-   each mode's rows (Underground, Elizabeth line, Overground); an Overground swatch is a square
-   ring of its colour (3 px of a 10 px square) instead of a filled square. The 18 rows and 3
+   each mode's rows (Underground, DLR, Elizabeth line, Overground); an Overground swatch is a square
+   ring of its colour (3 px of a 10 px square) instead of a filled square. The 19 rows and 4
    headers scroll in a short window.
 3. **Status.** Polled every 120 s (with arrivals every 30 s, 2.5 requests a minute). Every entry
    counts, whatever `isNow` says: TfL can mark a closure in force as not now. A line takes its worst
    entry by badness, highest first; ties keep the first. Its reasons are all its entries' reasons,
    trimmed, blanks and repeats dropped. A line TfL leaves out shows "Unknown"; ids of lines not on
-   the map (the DLR) are ignored. M12a asks for the three modes on the map in one request:
-   `/Line/Mode/tube,elizabeth-line,overground/Status`.
+   the map (such as the tram) are ignored. M12b asks for the four modes on the map in one request:
+   `/Line/Mode/tube,dlr,elizabeth-line,overground/Status`.
 
    | Badness | Codes |
    |---|---|
@@ -664,7 +684,8 @@ Added in M12a with the Elizabeth line and the 6 Overground lines.
    same platforms: the Lioness's stations from Queen's Park to Harrow & Wealdstone are the
    Bakerloo's, the Mildmay's Gunnersbury, Kew Gardens and Richmond are the District's, and Clapham
    Junction's two Mildmay ids are one (`Network::same_station`). Each station keeps TfL's
-   `topMostParentId` as `hub` when it starts with `HUB`; 25 complexes join two or more stations.
+   `topMostParentId` as `hub` when it starts with `HUB`; 25 complexes join two or more stations
+   (30 with the DLR, M12b).
 2. **Arrival ids.** `Network::resolve(line, id)` finds the station a prediction means: the id if the
    line stops there, else the station it was merged into, else its alias (`910GWCHAPEL` →
    `910GWCHAPXR` for the Elizabeth line only; the Windrush does stop at `910GWCHAPEL`). TfL also
@@ -673,7 +694,7 @@ Added in M12a with the Elizabeth line and the 6 Overground lines.
    core station (`910GPADTLL`, `910GLIVSTLL`, `Network::core_platform`). When placing by time and
    the next stop after S1 isn't adjacent to it (a train running fast past stations), the train
    comes into S1 from the neighbour farthest from that stop.
-3. **Rail horizon.** For the Elizabeth line and the Overground only: drop predictions more than
+3. **Rail horizon.** For the DLR (M12b), the Elizabeth line and the Overground only: drop predictions more than
    RAIL_HORIZON_S = 1800 s ahead before grouping, then end each train's timeline at the first gap
    longer than TRIP_GAP_S = 900 s between consecutive stops (a gap of exactly 900 s is kept). Rail
    predictions reach 2 hours ahead and list a vehicle's next trip under the same id; the Tube's
@@ -693,6 +714,53 @@ Added in M12a with the Elizabeth line and the 6 Overground lines.
    hit-tested.
 6. **Names and hover.** One name per complex (station names rule 5), importance over the whole
    complex (rule 4), and a station's tooltip lists the complex's visible lines (hover rule 1).
+
+### DLR trains
+Added in M12b. DLR predictions name no train and no place, and their ids name stations, so the
+trains are rebuilt from the arrival times (`trains::dlr`), one destination at a time:
+
+1. **Route.** Predictions beyond RAIL_HORIZON_S are dropped first. The way trains run towards the
+   destination is found by searching back from it along the stretches trains run
+   (`DLR_ONE_WAY`: Westferry → Canary Wharf and West India Quay → Westferry only) and the ways
+   through junctions they take (`DLR_NO_THROUGH`: the 25 turns no TfL route sequence makes either
+   way round, such as Poplar → Westferry → Canary Wharf). Each station goes on to one next station
+   on its shortest way there; no DLR station has two shortest ways to any destination. So the route
+   branches out from the destination like a tree, and where branches meet (Canning Town towards
+   Woolwich Arsenal, Canary Wharf towards Lewisham, Westferry towards Bank) a station has two
+   stations before it. Predictions at stations with no service to the destination are left out.
+2. **Predictions.** A station's predictions are kept soonest first. TfL lists some trains once per
+   platform a second or two apart (Canary Wharf towards Lewisham), so a prediction less than
+   MIN_LEG_S = 30 s after the one before it at that station, for that destination, is dropped.
+3. **Timelines.** Stations are taken furthest from the destination first, and each one's
+   predictions are joined to the trains coming in from the stations before it. Trains don't
+   overtake, so on one stretch the order of arrival times is the order of the trains.
+   - With one station before it (or none), each train coming in, soonest first, takes the soonest
+     prediction left that is due at least MIN_LEG_S after its last stop, and at most MAX_LEG_S =
+     300 s after it (a longer gap is another train). The soonest prediction is a train of its own
+     when it is due less than MIN_LEG_S after the soonest prediction at the station before: a
+     train due there needs longer to get here. (The user's rule was "sooner than"; the 30 s allows
+     for times that come in whole minutes.) A station with no prediction before it starts a train
+     too.
+   - Where two branches meet, times alone can't say which branch a prediction's train comes
+     from. Each train coming in takes the prediction nearest TYPICAL_LEG_S = 120 s after its last
+     stop (still 30 s to 300 s after it), best fits first, keeping each branch's trains in order.
+     A prediction left over is a train of its own between the junction and a station before it
+     when it is due less than TYPICAL_LEG_S after the soonest prediction at that station, one per
+     branch; a station before with no prediction gives one only if the junction's soonest
+     prediction is left over.
+4. **Ids.** A train is `dlr:<destination id>:<first stop id>`, with `:2` after it for a second train
+   starting at the same station (where branches meet), unique within a poll only. Its
+   `prediction_ids` are made-up keys `dlr:<destination>:<station>:<n>`, two per stop, where `n` is
+   the arrival time in 60 s windows and the next window. The same train in the next poll, due at
+   a station less than 60 s earlier or later, shares a key, so it glides on (Grouping rule 6);
+   trains to one destination are minutes apart, so another train never does.
+5. **Placing.** As for the rail lines: by arrival times alone, on the stretch into the first stop.
+6. **Unknown destinations.** Predictions whose destination isn't a DLR station make one train per
+   destination, as before M12b.
+
+On the 09:57 capture of 2026-12-22 this gives 44 trains. (The design's prototype found 33: it took a
+station's neighbours on both sides as the stations before it, which hides trains.) Between two
+polls 30 s apart, 40 of 44 trains were found again, all to the same destination and further on.
 
 ### Street tiles
 OpenStreetMap's standard tiles under the lines (M11), within OSM's tile usage policy.
@@ -768,6 +836,7 @@ in the plan.
 | M10 | Line panel and status | show/hide lines, live status | layout, stateful elements, lists |
 | M11 | Street-map tiles | OSM tiles under the lines | images, caching, fetch queues |
 | M12a | More lines | the Elizabeth line and the Overground, hollow; joined interchanges | extending a model; drawing styles |
+| M12b | The DLR | the DLR, its trains rebuilt from arrival times | — (a model without train ids) |
 
 ## What success looks like
 
