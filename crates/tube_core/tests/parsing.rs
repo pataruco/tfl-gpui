@@ -93,6 +93,41 @@ fn normalise_matches_variants() {
         normalise("Elephant & Castle"),
         normalise("Elephant and Castle")
     );
+    // M12: the Elizabeth line's and the Overground's names.
+    assert_eq!(normalise("Shepherds Bush Rail Station"), "shepherds bush");
+    assert_eq!(normalise("Shepherd's Bush"), "shepherds bush");
+    assert_eq!(
+        normalise("London Liverpool Street Rail Station"),
+        normalise("London Liverpool Street")
+    );
+}
+
+#[test]
+fn resolves_rail_names_on_their_line() {
+    let network = network();
+    let names = NameIndex::new(&network);
+    let resolve = |name: &str, line: Line| names.resolve(name, line).map(|id| id.to_string());
+    // Same name, a station per mode: each line finds its own.
+    assert_eq!(
+        resolve("Shepherds Bush Rail Station", Line::Mildmay).as_deref(),
+        Some("910GSHPDSB")
+    );
+    assert_eq!(
+        resolve("Shepherd's Bush", Line::Central).as_deref(),
+        Some("940GZZLUSBC")
+    );
+    assert_eq!(
+        resolve("Stratford (London) Rail Station", Line::Elizabeth).as_deref(),
+        Some("910GSTFD")
+    );
+    assert_eq!(
+        resolve("Queens Park (London) Rail Station", Line::Lioness).as_deref(),
+        Some("940GZZLUQPS")
+    );
+    assert_eq!(
+        resolve("New Cross ELL Rail Station", Line::Windrush).as_deref(),
+        Some("9100NWCRELL1")
+    );
 }
 
 #[test]

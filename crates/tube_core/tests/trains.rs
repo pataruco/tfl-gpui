@@ -1,11 +1,13 @@
 //! Tests for turning TfL predictions into placed trains (milestone M4).
 
 use std::path::Path;
+use std::sync::LazyLock;
 
 use jiff::{SignedDuration, Timestamp};
 use tube_core::{
-    Geometry, Line, LiveState, LiveStatus, Location, NameIndex, Network, Prediction, ScreenPx,
-    StationId, Stop, Train, Viewport, group_trains, parse_location, parse_predictions, place,
+    Geometry, Line, LiveState, LiveStatus, Location, Mode, NameIndex, Network, Prediction,
+    RAIL_HORIZON_S, ScreenPx, StationId, Stop, TRIP_GAP_S, Train, Viewport, arrivals_path,
+    display_destination, everyday_name, group_trains, parse_location, parse_predictions, place,
     point_along, progress_after_leaving, progress_between,
 };
 
@@ -24,6 +26,13 @@ fn at(seconds: i64) -> Timestamp {
 fn network() -> Network {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/network.json");
     Network::load(&path).expect("data/network.json should load")
+}
+
+/// The saved network, loaded once for the grouping tests.
+static NETWORK: LazyLock<Network> = LazyLock::new(network);
+
+fn group(predictions: &[Prediction]) -> Vec<Train> {
+    group_trains(predictions, &NETWORK)
 }
 
 /// A prediction with only the fields grouping and placement look at.
@@ -50,6 +59,7 @@ impl P<'_> {
             destination_name: Some(format!("{} Underground Station", self.destination)),
             towards: None,
             current_location: self.location.to_owned(),
+            time_to_station: Some(self.eta),
             expected_arrival: at(self.eta),
         }
     }
@@ -89,7 +99,7 @@ fn same_000_train_merges() {
         location: "Approaching Pinner",
         line: "metropolitan",
     });
-    let trains = group_trains(&predictions(&records));
+    let trains = group(&predictions(&records));
     assert_eq!(trains.len(), 1);
     assert_eq!(trains[0].timeline.len(), 3);
 }
@@ -116,7 +126,7 @@ fn zero_id_in_two_places_splits() {
             line: "metropolitan",
         },
     ];
-    assert_eq!(group_trains(&predictions(&records)).len(), 2);
+    assert_eq!(group(&predictions(&records)).len(), 2);
 }
 
 #[test]
@@ -148,7 +158,7 @@ fn shared_id_two_trains() {
             "Between Gunnersbury and Turnham Green",
         ),
     ];
-    let trains = group_trains(&predictions(&records));
+    let trains = group(&predictions(&records));
     assert_eq!(trains.len(), 2);
     assert!(trains.iter().all(|t| t.timeline.len() == 2));
 }
@@ -180,7 +190,7 @@ fn same_train_with_mixed_location_text_merges() {
             "Left Kings Cross St. Pancras",
         ),
     ];
-    let trains = group_trains(&predictions(&records));
+    let trains = group(&predictions(&records));
     assert_eq!(trains.len(), 1);
     assert_eq!(trains[0].timeline.len(), 3);
     assert_eq!(
@@ -200,7 +210,7 @@ fn cross_listed_counts_once() {
         location: "Between Great Portland Street and Baker Street",
         line,
     };
-    let trains = group_trains(&predictions(&[
+    let trains = group(&predictions(&[
         record("hammersmith-city"),
         record("circle"),
     ]));
@@ -230,7 +240,7 @@ fn near_duplicate_merges() {
             line: "district",
         },
     ];
-    let trains = group_trains(&predictions(&records));
+    let trains = group(&predictions(&records));
     assert_eq!(trains.len(), 1);
     assert_eq!(
         trains[0].location,
@@ -255,7 +265,7 @@ fn terminus_platform_duplicates() {
         p.platform_name = Some(format!("Southbound - Platform {platform}"));
         p
     };
-    let trains = group_trains(&[record("1"), record("2")]);
+    let trains = group(&[record("1"), record("2")]);
     assert_eq!(trains.len(), 1);
     assert_eq!(trains[0].timeline.len(), 1);
 }
@@ -277,7 +287,7 @@ fn line_is_majority() {
         stop("940GZZLUMGT", "Moorgate", 150, "circle"),
         stop("940GZZLUBBN", "Barbican", 250, "circle"),
     ];
-    let trains = group_trains(&predictions(&records));
+    let trains = group(&predictions(&records));
     assert_eq!(trains.len(), 1);
     assert_eq!(trains[0].line, Line::Circle);
 }
@@ -285,7 +295,7 @@ fn line_is_majority() {
 #[test]
 fn victoria_fixture_smoke() {
     let records = fixture("arrivals_victoria.json");
-    let trains = group_trains(&records);
+    let trains = group(&records);
     assert!(!trains.is_empty() && trains.len() < records.len());
     for train in &trains {
         let mut stations: Vec<&StationId> = train.timeline.iter().map(|s| &s.station).collect();
@@ -343,6 +353,398 @@ fn fixture_names_all_resolve() {
     missing.sort();
     missing.dedup();
     assert!(missing.is_empty(), "unresolved names: {missing:#?}");
+}
+
+// --- M12: the Elizabeth line and the Overground ---
+
+/// `/Line/{all 18 lines}/Arrivals` (2026-12-22, DLR left out): every station and destination
+/// id, station name and destination name of the Elizabeth line and the Overground, every
+/// destination of every Tube line, whole trains only. 500 of the 8,448 predictions.
+const ALL_LINES: &str = "arrivals_lines.json";
+
+/// The capture time of a fixture: its earliest arrival is within seconds of it.
+fn captured(records: &[Prediction]) -> Timestamp {
+    records
+        .iter()
+        .map(|p| p.expected_arrival)
+        .min()
+        .expect("fixture has records")
+}
+
+/// An Elizabeth line or Overground prediction: blank location, as TfL sends them.
+fn rail(line: &'static str, vehicle: &'static str, naptan: &'static str, eta: i64) -> P<'static> {
+    P {
+        vehicle,
+        naptan,
+        station: "Somewhere",
+        eta,
+        destination: "Shenfield",
+        location: "",
+        line,
+    }
+}
+
+#[test]
+fn one_arrivals_request_for_every_line() {
+    let path = arrivals_path(&Line::ALL);
+    assert_eq!(
+        path,
+        "/Line/bakerloo,central,circle,district,hammersmith-city,jubilee,metropolitan,northern,\
+         piccadilly,victoria,waterloo-city,elizabeth,liberty,lioness,mildmay,suffragette,weaver,\
+         windrush/Arrivals"
+    );
+}
+
+#[test]
+fn all_lines_fixture_has_every_line() {
+    let records = fixture(ALL_LINES);
+    for line in Line::ALL {
+        assert!(
+            records.iter().any(|p| p.line_id == line.id()),
+            "no {line:?} predictions"
+        );
+    }
+    assert!(records.iter().all(|p| Line::from_id(&p.line_id).is_some()));
+}
+
+#[test]
+fn all_lines_fixture_ids_and_names_resolve() {
+    let network = network();
+    let names = NameIndex::new(&network);
+    let mut missing = Vec::new();
+    for p in fixture(ALL_LINES) {
+        let line = Line::from_id(&p.line_id).expect("a known line");
+        // The Elizabeth line and the Overground must find every id on the line itself, through
+        // the alias table if need be. A Tube id may belong to another sub-surface line (TfL
+        // lists some trains under the wrong one), but must be a station.
+        let station = |id: &str| match network.resolve(line, id) {
+            Some(s) => Some(s.id.clone()),
+            None if line.mode() == Mode::Tube => {
+                network.station(&StationId::new(id)).map(|s| s.id.clone())
+            }
+            None => None,
+        };
+        let here = station(&p.naptan_id);
+        if here.is_none() {
+            missing.push(format!("id {} ({line:?})", p.naptan_id));
+        }
+        if let Some(id) = p.destination_naptan_id.as_deref()
+            && station(id).is_none()
+        {
+            missing.push(format!("destination id {id} ({line:?})"));
+        }
+        if line.mode() != Mode::Tube {
+            // The name must find the very station the id does.
+            let by_name = names.resolve(&p.station_name, line);
+            if by_name.is_none() || by_name != here {
+                missing.push(format!(
+                    "name {} ({line:?}): {by_name:?}, id says {here:?}",
+                    p.station_name
+                ));
+            }
+        }
+        if let Some(name) = p.destination_name.as_deref()
+            && names.resolve(name, line).is_none()
+        {
+            missing.push(format!("destination {name} ({line:?})"));
+        }
+        for name in mentioned(&p.current_location) {
+            if names.resolve(&name, line).is_none() {
+                missing.push(format!("location {name} ({line:?})"));
+            }
+        }
+    }
+    missing.sort();
+    missing.dedup();
+    assert!(missing.is_empty(), "unresolved: {missing:#?}");
+}
+
+#[test]
+fn rail_destinations_read_as_everyday_names() {
+    let mut shown: Vec<String> = fixture(ALL_LINES)
+        .iter()
+        .filter(|p| Line::from_id(&p.line_id).is_some_and(|l| l.mode() != Mode::Tube))
+        .filter_map(|p| p.destination_name.as_deref())
+        .filter_map(|name| display_destination(everyday_name(name)))
+        .collect();
+    shown.sort();
+    shown.dedup();
+    for name in &shown {
+        assert!(
+            !name.contains("Station") && !name.contains("(London)") && !name.starts_with("London "),
+            "{name}"
+        );
+    }
+    for name in [
+        "Liverpool Street",
+        "Euston",
+        "New Cross",
+        "Stratford",
+        "Richmond",
+    ] {
+        assert!(shown.iter().any(|n| n == name), "{name} in {shown:?}");
+    }
+}
+
+#[test]
+fn rail_trains_one_per_vehicle() {
+    let records = fixture(ALL_LINES);
+    let trains = group_trains(&records, &NETWORK);
+    let rail: Vec<&Train> = trains
+        .iter()
+        .filter(|t| t.line.mode() != Mode::Tube)
+        .collect();
+    let mut ids: Vec<&str> = rail.iter().map(|t| t.vehicle_id.as_str()).collect();
+    ids.sort_unstable();
+    let total = ids.len();
+    ids.dedup();
+    assert_eq!(
+        total,
+        ids.len(),
+        "a rail vehicle was split into several trains"
+    );
+    // Every vehicle with a prediction inside the horizon is a train, and no other.
+    let mut near: Vec<&str> = records
+        .iter()
+        .filter(|p| Line::from_id(&p.line_id).is_some_and(|l| l.mode() != Mode::Tube))
+        .filter(|p| p.time_to_station.is_some_and(|t| t <= RAIL_HORIZON_S))
+        .map(|p| p.vehicle_id.as_str())
+        .collect();
+    near.sort_unstable();
+    near.dedup();
+    assert_eq!(ids, near);
+    // A Windrush train also listed under the Mildmay at Clapham Junction is one train.
+    assert!(rail.iter().any(|t| t.vehicle_id == "202612228740154"));
+}
+
+#[test]
+fn rail_timelines_stay_within_horizon_and_trip() {
+    let records = fixture(ALL_LINES);
+    let now = captured(&records);
+    let trains = group_trains(&records, &NETWORK);
+    let horizon = SignedDuration::from_secs(RAIL_HORIZON_S + 60);
+    let mut cut = 0;
+    for train in trains.iter().filter(|t| t.line.mode() != Mode::Tube) {
+        assert!(
+            train
+                .timeline
+                .iter()
+                .all(|s| s.eta.duration_since(now) <= horizon),
+            "{} reaches past the horizon",
+            train.vehicle_id
+        );
+        for pair in train.timeline.windows(2) {
+            let gap = pair[1].eta.duration_since(pair[0].eta).as_secs_f64();
+            assert!(gap <= TRIP_GAP_S, "{} has a {gap} s gap", train.vehicle_id);
+        }
+        // Every stop is a station of the train's own line.
+        for stop in &train.timeline {
+            let station = NETWORK.station(&stop.station).expect("a network station");
+            assert!(
+                station.lines.contains(&train.line),
+                "{} {}",
+                train.vehicle_id,
+                stop.station
+            );
+        }
+        cut += usize::from(
+            records
+                .iter()
+                .filter(|p| p.vehicle_id == train.vehicle_id)
+                .filter(|p| p.time_to_station.is_some_and(|t| t <= RAIL_HORIZON_S))
+                .count()
+                > train.prediction_ids.len(),
+        );
+    }
+    // The fixture keeps four Elizabeth line trains and one Suffragette train whose next trip
+    // starts inside the horizon.
+    println!("{cut} rail timelines cut at a gap");
+    assert_eq!(cut, 5, "timelines cut at a gap");
+}
+
+#[test]
+fn most_rail_trains_are_placed() {
+    let names = NameIndex::new(&NETWORK);
+    let records = fixture(ALL_LINES);
+    let now = captured(&records);
+    let rail: Vec<Train> = group_trains(&records, &NETWORK)
+        .into_iter()
+        .filter(|t| t.line.mode() != Mode::Tube)
+        .collect();
+    let placed = rail
+        .iter()
+        .filter(|t| place(t, &NETWORK, &names, now).is_some())
+        .count();
+    println!("{placed} of {} rail trains placed", rail.len());
+    assert_eq!(rail.len(), 22, "rail trains in the fixture");
+    assert_eq!(placed, rail.len(), "{placed}/{}", rail.len());
+}
+
+#[test]
+fn rail_horizon_drops_far_predictions() {
+    let records = [
+        rail("elizabeth", "9001", "910GWCHAPXR", 60),
+        rail("elizabeth", "9001", "910GSTFD", 300),
+        // A train not yet set out: no stop within half an hour.
+        rail("elizabeth", "9002", "910GSTFD", RAIL_HORIZON_S + 1),
+        rail("elizabeth", "9002", "910GMRYLAND", RAIL_HORIZON_S + 120),
+    ];
+    let trains = group(&predictions(&records));
+    assert_eq!(trains.len(), 1);
+    assert_eq!(trains[0].vehicle_id, "9001");
+    assert_eq!(trains[0].timeline.len(), 2);
+}
+
+#[test]
+fn rail_timeline_ends_at_trip_gap() {
+    let records = [
+        rail("elizabeth", "9001", "910GWCHAPXR", 60),
+        rail("elizabeth", "9001", "910GSTFD", 300),
+        // The same train's next trip, 20 minutes later.
+        rail("elizabeth", "9001", "910GMRYLAND", 1500),
+    ];
+    let trains = group(&predictions(&records));
+    assert_eq!(trains.len(), 1);
+    let stations: Vec<&str> = trains[0]
+        .timeline
+        .iter()
+        .map(|s| s.station.as_str())
+        .collect();
+    assert_eq!(stations, ["910GWCHAPXR", "910GSTFD"]);
+    assert_eq!(trains[0].prediction_ids, ["p0", "p1"]);
+    // A gap of exactly 15 minutes is still one trip.
+    let mut records = records;
+    records[2].eta = 300 + 900;
+    assert_eq!(group(&predictions(&records))[0].timeline.len(), 3);
+}
+
+#[test]
+fn rail_ids_read_as_network_stations() {
+    let records = [
+        // The Elizabeth line's predictions at the Overground's Whitechapel id.
+        rail("elizabeth", "9001", "910GWCHAPEL", 60),
+        rail("elizabeth", "9001", "910GSTFD", 300),
+        // The Lioness at Kenton, a station it shares with the Bakerloo.
+        rail("lioness", "455", "910GKTON", 90),
+    ];
+    let mut predictions = predictions(&records);
+    predictions[2].destination_naptan_id = Some("910GWATFJDC".to_owned());
+    let trains = group(&predictions);
+    let elizabeth = trains
+        .iter()
+        .find(|t| t.line == Line::Elizabeth)
+        .expect("Elizabeth");
+    let stations: Vec<&str> = elizabeth
+        .timeline
+        .iter()
+        .map(|s| s.station.as_str())
+        .collect();
+    assert_eq!(stations, ["910GWCHAPXR", "910GSTFD"]);
+    let lioness = trains
+        .iter()
+        .find(|t| t.line == Line::Lioness)
+        .expect("Lioness");
+    assert_eq!(lioness.timeline[0].station.as_str(), "940GZZLUKEN");
+    let names = NameIndex::new(&NETWORK);
+    for train in [elizabeth, lioness] {
+        assert!(
+            place(train, &NETWORK, &names, now()).is_some(),
+            "{:?}",
+            train.line
+        );
+    }
+}
+
+#[test]
+fn windrush_new_cross_destinations_are_one() {
+    // The Windrush gives New Cross as `910GNWCRELL`, its route as `9100NWCRELL1`.
+    let mut predictions = predictions(&[
+        P {
+            vehicle: "7001",
+            naptan: "910GSURREYQ",
+            station: "Surrey Quays",
+            eta: 60,
+            destination: "New Cross",
+            location: "",
+            line: "windrush",
+        },
+        P {
+            vehicle: "7001",
+            naptan: "9100NWCRELL1",
+            station: "New Cross",
+            eta: 240,
+            destination: "New Cross",
+            location: "",
+            line: "windrush",
+        },
+    ]);
+    predictions[0].destination_naptan_id = Some("910GNWCRELL".to_owned());
+    predictions[1].destination_naptan_id = Some("9100NWCRELL1".to_owned());
+    assert_eq!(group(&predictions).len(), 1);
+}
+
+#[test]
+fn tube_keeps_far_predictions_and_gaps() {
+    // The horizon and the trip gap are for the Elizabeth line and the Overground only.
+    let stop = |naptan, station, eta| P {
+        vehicle: "212",
+        naptan,
+        station,
+        eta,
+        destination: "Brixton",
+        location: "At Euston",
+        line: "victoria",
+    };
+    let records = [
+        stop("940GZZLUEUS", "Euston", 0),
+        stop("940GZZLUWRR", "Warren Street", 1200),
+        stop("940GZZLUOXC", "Oxford Circus", RAIL_HORIZON_S + 300),
+    ];
+    let trains = group(&predictions(&records));
+    assert_eq!(trains.len(), 1);
+    assert_eq!(trains[0].timeline.len(), 3);
+}
+
+#[test]
+fn tube_trains_ignore_the_other_modes() {
+    // Grouping all 18 lines gives the same Tube trains as grouping the Tube alone.
+    let records = fixture(ALL_LINES);
+    let tube_only: Vec<Prediction> = records
+        .iter()
+        .filter(|p| Line::from_id(&p.line_id).is_some_and(|l| l.mode() == Mode::Tube))
+        .cloned()
+        .collect();
+    let from_all: Vec<Train> = group_trains(&records, &NETWORK)
+        .into_iter()
+        .filter(|t| t.line.mode() == Mode::Tube)
+        .collect();
+    let alone = group_trains(&tube_only, &NETWORK);
+    assert_eq!(from_all, alone);
+    // And every Tube prediction is kept, however far ahead (one listed under two lines counts
+    // once).
+    let kept: usize = alone.iter().map(|t| t.prediction_ids.len()).sum();
+    let mut distinct: Vec<(&str, &str, Timestamp)> = tube_only
+        .iter()
+        .map(|p| {
+            (
+                p.vehicle_id.as_str(),
+                p.naptan_id.as_str(),
+                p.expected_arrival,
+            )
+        })
+        .collect();
+    distinct.sort_unstable();
+    distinct.dedup();
+    assert_eq!(kept, distinct.len());
+}
+
+/// The station names a location text mentions.
+fn mentioned(text: &str) -> Vec<String> {
+    match parse_location(text) {
+        Location::At(a) | Location::Approaching(a) | Location::Left(a) => vec![a],
+        Location::Between(a, b) => vec![a, b],
+        Location::AtPlatform | Location::Siding | Location::Unknown => vec![],
+    }
 }
 
 // --- Placement ---
@@ -534,7 +936,7 @@ fn most_fixture_trains_are_placed() {
         .map(|p| p.expected_arrival)
         .min()
         .expect("fixtures have records");
-    let trains = group_trains(&records);
+    let trains = group_trains(&records, &network);
     let in_service: Vec<&Train> = trains
         .iter()
         .filter(|t| t.location != Location::Siding)
@@ -583,4 +985,100 @@ fn next_stop_when_data_is_stale_is_the_last() {
 fn next_stop_empty_timeline() {
     let train = victoria_train("At Oxford Circus", &[]);
     assert_eq!(train.next_stop(now()), None);
+}
+
+#[test]
+fn core_platforms_at_main_line_termini_are_the_core_station() {
+    // TfL lists an Elizabeth line core train at Paddington under both `910GPADTON` and
+    // `910GPADTLL`, platform B, same ETA. This one is heading west from Bond Street to
+    // Maidenhead (via Ealing Broadway, not Acton Main Line).
+    let names = NameIndex::new(&NETWORK);
+    let records = fixture(ALL_LINES);
+    let now = captured(&records);
+    let trains = group_trains(&records, &NETWORK);
+    let train = trains
+        .iter()
+        .find(|t| t.vehicle_id == "202612228720387")
+        .expect("the Maidenhead train");
+    let stations: Vec<&str> = train
+        .timeline
+        .iter()
+        .map(|s| s.station.as_str())
+        .take(2)
+        .collect();
+    assert_eq!(stations, ["910GPADTLL", "910GEALINGB"]);
+    let pos = place(train, &NETWORK, &names, now).expect("placed");
+    assert_eq!(
+        (pos.from.as_str(), pos.to.as_str()),
+        ("910GBONDST", "910GPADTLL")
+    );
+    // No Elizabeth line train in the fixture keeps a core platform under a terminus id.
+    for train in trains.iter().filter(|t| t.line == Line::Elizabeth) {
+        for stop in &train.timeline {
+            assert!(
+                !["910GPADTON", "910GLIVST"].contains(&stop.station.as_str()),
+                "{} {:?}",
+                train.vehicle_id,
+                train.timeline
+            );
+        }
+    }
+}
+
+#[test]
+fn liverpool_street_core_platforms_merge() {
+    // A westbound core train from Whitechapel, listed at both Liverpool Street ids.
+    let mut records = predictions(&[
+        rail("elizabeth", "9001", "910GLIVST", 60),
+        rail("elizabeth", "9001", "910GLIVSTLL", 60),
+        rail("elizabeth", "9001", "910GFRNDXR", 180),
+        // A main-line train from the terminus's own platforms stays there.
+        rail("elizabeth", "9002", "910GLIVST", 120),
+    ]);
+    records[0].platform_name = Some("A".to_owned());
+    records[1].platform_name = Some("A".to_owned());
+    records[3].platform_name = Some("Platform 16".to_owned());
+    records[3].destination_name = Some("Shenfield Rail Station".to_owned());
+    records[0..3]
+        .iter_mut()
+        .for_each(|p| p.destination_name = Some("Paddington Rail Station".to_owned()));
+    let trains = group(&records);
+    let core = trains
+        .iter()
+        .find(|t| t.vehicle_id == "9001")
+        .expect("9001");
+    let stations: Vec<&str> = core.timeline.iter().map(|s| s.station.as_str()).collect();
+    assert_eq!(stations, ["910GLIVSTLL", "910GFRNDXR"]);
+    let names = NameIndex::new(&NETWORK);
+    let pos = place(core, &NETWORK, &names, now()).expect("placed");
+    assert_eq!(
+        (pos.from.as_str(), pos.to.as_str()),
+        ("910GWCHAPXR", "910GLIVSTLL")
+    );
+    let main_line = trains
+        .iter()
+        .find(|t| t.vehicle_id == "9002")
+        .expect("9002");
+    assert_eq!(main_line.timeline[0].station.as_str(), "910GLIVST");
+}
+
+#[test]
+fn windrush_keeps_its_line_at_clapham_junction() {
+    // TfL lists a Windrush train's Clapham Junction arrival under the Mildmay too, at the
+    // Mildmay's other id there. With only that stop left the vote is one each; the Windrush
+    // stops at `910GCLPHMJ1` itself, so it wins.
+    let mut records = predictions(&[
+        rail("windrush", "7001", "910GCLPHMJ1", 300),
+        rail("mildmay", "7001", "910GCLPHMJC", 300),
+    ]);
+    for p in &mut records {
+        p.destination_naptan_id = Some("910GCLPHMJ1".to_owned());
+    }
+    let trains = group(&records);
+    assert_eq!(trains.len(), 1);
+    assert_eq!(trains[0].line, Line::Windrush);
+    let names = NameIndex::new(&NETWORK);
+    let pos = place(&trains[0], &NETWORK, &names, now()).expect("placed");
+    assert_eq!(pos.line, Line::Windrush);
+    assert_eq!(pos.to.as_str(), "910GCLPHMJ1");
 }

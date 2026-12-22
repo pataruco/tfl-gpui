@@ -1,8 +1,11 @@
 //! Side-by-side strands (M7) on the committed `data/network.json` (design section 4, data tests).
 //!
-//! Expected facts come from the Python prototype re-run on the same data: 344 live corridors,
+//! Expected facts came from the Python prototype re-run on the Tube-only data: 344 live corridors,
 //! 81 of them multi-line, 4 express riders, 29 virtual junctions, 7 skipped orientation
-//! constraints, and 3.62 % overlap at z14.
+//! constraints, and 3.62 % overlap at z14. M12 added the Elizabeth line and the Overground:
+//! 154 more corridors, 13 more multi-line ones (the Lioness with the Bakerloo, the Mildmay with
+//! the District) and 12 more junctions, all on the new lines; the Tube's riders, junctions and
+//! violations are unchanged.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
@@ -12,7 +15,7 @@ use std::time::Instant;
 use tube_core::strands::offset::{reversed_segments, self_crossings};
 use tube_core::strands::{Node, StrandLevel, Vec2};
 use tube_core::{
-    Geometry, Layout, Line, MAX_ZOOM, MIN_ZOOM, Network, ScreenPx, StationId, StrandParams,
+    Geometry, Layout, Line, MAX_ZOOM, MIN_ZOOM, Mode, Network, ScreenPx, StationId, StrandParams,
     Topology, Viewport, build_level, project,
 };
 
@@ -103,7 +106,7 @@ fn structure_matches_prototype() {
     let junctions = t.report.splits.len();
     assert_eq!(
         (t.corridors().len(), multi, t.report.riders.len(), junctions),
-        (344, 81, 4, 29),
+        (498, 94, 4, 41),
         "riders {:#?}",
         t.report.riders
     );
@@ -113,7 +116,7 @@ fn structure_matches_prototype() {
 
 #[test]
 fn corridors_central() {
-    let cases: [(&[Line], &str, &str); 5] = [
+    let cases: [(&[Line], &str, &str); 8] = [
         (
             &[Line::Circle, Line::HammersmithCity, Line::Metropolitan],
             "Farringdon",
@@ -135,6 +138,14 @@ fn corridors_central() {
             "Barking",
             "East Ham",
         ),
+        // M12: Overground lines on Tube track.
+        (&[Line::Bakerloo, Line::Lioness], "Kenton", "South Kenton"),
+        (
+            &[Line::Bakerloo, Line::Lioness],
+            "Queen's Park",
+            "Kensal Green",
+        ),
+        (&[Line::District, Line::Mildmay], "Kew Gardens", "Richmond"),
     ];
     for (lines, a, b) in cases {
         for &line in lines {
@@ -259,6 +270,12 @@ fn no_false_merges() {
         (Line::Victoria, Line::Piccadilly),
         (Line::Central, Line::District),
         (Line::Central, Line::HammersmithCity),
+        // M12: parallel but separate track.
+        (Line::Elizabeth, Line::Central),
+        (Line::Suffragette, Line::District),
+        (Line::Liberty, Line::District),
+        (Line::Weaver, Line::Elizabeth),
+        (Line::Mildmay, Line::Windrush),
     ] {
         for c in t.ids() {
             let lines = t.lines(c);
@@ -423,7 +440,7 @@ type Cell = (i64, i64);
     clippy::cast_precision_loss,
     reason = "pixel coordinates in London at z14 fit easily"
 )]
-fn overlap(z: u8) -> f64 {
+fn overlap(z: u8, lines: impl Fn(Line) -> bool) -> f64 {
     const CELL: f64 = 8.0;
     const STATION_CELL: f64 = 16.0;
     let zoom = f64::from(z);
@@ -433,6 +450,7 @@ fn overlap(z: u8) -> f64 {
         .edges()
         .iter()
         .enumerate()
+        .filter(|(_, e)| lines(e.line))
         .filter_map(|(i, e)| {
             let path = level(z).route_path(&DATA.topology, e.line, DATA.topology.route(i))?;
             Some((e.line, path.iter().map(|v| v.world_px(zoom)).collect()))
@@ -515,13 +533,32 @@ fn densify(points: &[Vec2], step: f64) -> Vec<Vec2> {
 
 #[test]
 fn overlap_budget() {
-    // The design's budget was 3.5 % (2.90 % measured) on the data before the M6 rebuild. On the
-    // current data the prototype itself measures 3.62 %: the Metropolitan no longer rides the
-    // Jubilee from Willesden Green to Finchley Road (curves only 87 % together), nor the
-    // Piccadilly the District from Earl's Court to Barons Court (79–83 %).
-    let share = overlap(14);
+    // The Tube lines alone, as the prototype measured. The design's budget was 3.5 % (2.90 %
+    // measured) on the data before the M6 rebuild. On the M6 data the prototype itself measures
+    // 3.62 %: the Metropolitan no longer rides the Jubilee from Willesden Green to Finchley Road
+    // (curves only 87 % together), nor the Piccadilly the District from Earl's Court to Barons
+    // Court (79–83 %). On the M12 data it is 3.57 %: TfL moved Bank's point and OSM's track by
+    // Moorgate was edited.
+    let share = overlap(14, |line| line.mode() == Mode::Tube);
+    println!("Tube overlap at z14: {:.2} %", share * 100.0);
+    assert!(
+        share <= 0.0375,
+        "Tube overlap at z14 is {:.2} %",
+        share * 100.0
+    );
+}
+
+#[test]
+fn overlap_budget_all_lines() {
+    // M12 measured 5.64 % with the Elizabeth line and the Overground. The extra is separate
+    // tracks running within 2.5 px of each other at z14 (about 15 m), mostly beside a shared
+    // station: the Elizabeth line by the Central, the H&C and the Weaver, the Mildmay by the
+    // Windrush (which share only junction track, so they don't bundle), the Suffragette and the
+    // Liberty by the District. The Lioness and the Mildmay bundle with the Bakerloo and the
+    // District where they share track, so they don't add to it.
+    let share = overlap(14, |_| true);
     println!("overlap at z14: {:.2} %", share * 100.0);
-    assert!(share <= 0.0375, "overlap at z14 is {:.2} %", share * 100.0);
+    assert!(share <= 0.0575, "overlap at z14 is {:.2} %", share * 100.0);
 }
 
 #[test]

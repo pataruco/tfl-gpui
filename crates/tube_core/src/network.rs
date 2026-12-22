@@ -1,6 +1,6 @@
-//! The Underground network: stations and the edges between adjacent stations on each line.
+//! The network: stations and the edges between adjacent stations on each line.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::path::Path;
 
@@ -9,10 +9,79 @@ use serde::{Deserialize, Serialize};
 use crate::geo::pair;
 use crate::{DataError, LatLon, Line, RouteSequence, StopPoint};
 
-/// Suffix TfL puts on every station name; dropped to get the everyday name.
-const STATION_SUFFIX: &str = " Underground Station";
+/// Suffixes TfL puts on station names, dropped to get the everyday name.
+const STATION_SUFFIXES: [&str; 2] = [" Underground Station", " Rail Station"];
 
-/// A station's NaPTAN id, such as `940GZZLUOXC` (Oxford Circus).
+/// Station names whose " Station" isn't part of the name, where TfL left out the usual suffix
+/// (the Windrush's `9100NWCRELL1`). A bare " Station" can't be dropped everywhere: think of
+/// Battersea Power Station.
+const BARE_STATION_NAMES: [&str; 1] = ["New Cross Station"];
+
+/// Prefix of the `topMostParentId` of a station inside an interchange complex, such as
+/// `HUBPAD` (Paddington's Tube, Elizabeth line and main-line stations).
+const HUB_PREFIX: &str = "HUB";
+
+/// Ids that name the same platforms as another id, so the build keeps one station for both.
+/// Left: the id dropped; right: the id kept.
+///
+/// Every other station keeps its own id, even inside one interchange (Paddington's Tube,
+/// Elizabeth line and main-line stations are apart). These are the exceptions:
+///
+/// - The Mildmay's route sequences end at `910GCLPHMJC` one way and start at `910GCLPHMJ1` the
+///   other, 5 m apart; the Windrush uses `910GCLPHMJ1`.
+/// - Where an Overground line runs on the same track as a Tube line
+///   ([`Line::shares_track_with`]), the two stop at the same platforms under a Tube id and a
+///   rail id 3–46 m apart: the Lioness and the Bakerloo from Queen's Park to Harrow &
+///   Wealdstone, the Mildmay and the District from Gunnersbury to Richmond. One station each
+///   lets the two lines be drawn side by side between them, as on the TfL map; two would draw one
+///   line over the other.
+const SAME_STATION: [(&str, &str); 14] = [
+    ("910GCLPHMJC", "910GCLPHMJ1"),
+    ("910GQPRK", "940GZZLUQPS"),
+    ("910GKENSLG", "940GZZLUKSL"),
+    ("910GWLSDJHL", "940GZZLUWJN"),
+    ("910GHARLSDN", "940GZZLUHSN"),
+    ("910GSTNBGPK", "940GZZLUSGP"),
+    ("910GWMBY", "940GZZLUWYC"),
+    ("910GNWEMBLY", "940GZZLUNWY"),
+    ("910GSKENTON", "940GZZLUSKT"),
+    ("910GKTON", "940GZZLUKEN"),
+    ("910GHROW", "940GZZLUHAW"),
+    ("910GGNRSBRY", "940GZZLUGBY"),
+    ("910GKEWGRDN", "940GZZLUKWG"),
+    ("910GRICHMND", "940GZZLURMD"),
+];
+
+/// Ids TfL's arrivals use for a station that a line's route sequences call by another id in the
+/// same complex. Left: the arrivals' id; right: the route's. Used only when the line doesn't stop
+/// at the left id itself: the Windrush does stop at `910GWCHAPEL`, the Elizabeth line at
+/// `910GWCHAPXR`.
+///
+/// Checked against live arrivals and route sequences (2026-12-22): Elizabeth line predictions at
+/// Whitechapel, Farringdon and Abbey Wood, and Windrush destinations at New Cross.
+const STATION_ALIASES: [(&str, &str); 4] = [
+    ("910GWCHAPEL", "910GWCHAPXR"),
+    ("910GFRNDNLT", "910GFRNDXR"),
+    ("910GABWD", "910GABWDXR"),
+    ("910GNWCRELL", "9100NWCRELL1"),
+];
+
+/// Main-line termini where TfL's arrivals list each Elizabeth line core train a second time,
+/// under the terminus id, at platform A or B: the same prediction, same ETA, as at the core
+/// station's own id. Left: the terminus id; right: the core station's. The network keeps them
+/// apart (the termini's only Elizabeth line neighbours are Acton Main Line and Stratford), so
+/// these predictions must be read as the core station's ([`Network::core_platform`]).
+///
+/// Checked against live arrivals (2026-12-22): every Elizabeth line prediction at
+/// `910GPADTON` and `910GLIVST` was at platform A or B and had a twin at the core id.
+const CORE_PLATFORMS: [(&str, &str); 2] =
+    [("910GPADTON", "910GPADTLL"), ("910GLIVST", "910GLIVSTLL")];
+
+/// The Elizabeth line's core platforms at the termini in [`CORE_PLATFORMS`].
+const CORE_PLATFORM_NAMES: [&str; 2] = ["A", "B"];
+
+/// A station's NaPTAN id, such as `940GZZLUOXC` (Oxford Circus) or `910GSTFD` (Stratford's
+/// Elizabeth line and Overground platforms).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct StationId(String);
@@ -38,16 +107,25 @@ impl fmt::Display for StationId {
 }
 
 /// A station and the lines that serve it.
+///
+/// Each mode keeps its own station, even inside one interchange: Paddington is four stations
+/// (two Tube, the Elizabeth line's and the main line's), joined by their [`Station::hub`]. Only
+/// stations whose platforms two modes share are one ([`Network::same_station`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Station {
     /// The station's NaPTAN id.
     pub id: StationId,
-    /// Everyday name, such as `"Oxford Circus"`.
+    /// Everyday name, such as `"Oxford Circus"`: TfL's name without its " Underground Station"
+    /// or " Rail Station" suffix.
     pub name: String,
     /// Where the station is.
     pub pos: LatLon,
     /// Lines that stop here, sorted.
     pub lines: Vec<Line>,
+    /// The interchange complex the station belongs to, such as `"HUBPAD"`, from TfL's
+    /// `topMostParentId`; `None` for a station that isn't part of one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hub: Option<String>,
 }
 
 /// A stretch of one line between two adjacent stations.
@@ -92,9 +170,11 @@ impl Network {
     /// Builds the network from TfL route sequences.
     ///
     /// Stations and coordinates come from `stopPointSequences` (never the hub-based `stations`
-    /// list). Each pair of consecutive stops becomes an edge, and the last stop of a sequence is
-    /// joined to the first stop of every sequence listed in its `nextBranchIds`. Each pair of
-    /// stations appears once per line, whichever direction it was seen in.
+    /// list), one station per NaPTAN id except the few ids that name the same platforms
+    /// ([`Network::same_station`]). Each pair of consecutive stops becomes an edge, and the last
+    /// stop of a sequence is joined to the first stop of every sequence listed in its
+    /// `nextBranchIds`. Each pair of stations appears once per line, whichever direction it was
+    /// seen in.
     #[must_use]
     pub fn from_routes(routes: &[(Line, RouteSequence)]) -> Self {
         let mut builder = Builder::default();
@@ -104,10 +184,15 @@ impl Network {
                 .iter()
                 .map(|seq| (seq.branch_id, seq.stop_point.as_slice()))
                 .collect();
+            // Every station first: a branch's edges reach the first stop of later sequences.
+            for stop in route
+                .stop_point_sequences
+                .iter()
+                .flat_map(|s| &s.stop_point)
+            {
+                builder.add_station(*line, stop);
+            }
             for seq in &route.stop_point_sequences {
-                for stop in &seq.stop_point {
-                    builder.add_station(*line, stop);
-                }
                 for pair in seq.stop_point.windows(2) {
                     builder.add_edge(*line, &pair[0], &pair[1]);
                 }
@@ -199,6 +284,102 @@ impl Network {
         self.index.station.get(id).map(|&i| &self.stations[i])
     }
 
+    /// Returns the id the build keeps for `id`: itself, unless it names the same platforms as
+    /// another id (`910GCLPHMJC` → `910GCLPHMJ1`, the Lioness's `910GKTON` → the Bakerloo's
+    /// `940GZZLUKEN` at Kenton).
+    #[must_use]
+    pub fn same_station(id: &str) -> &str {
+        SAME_STATION
+            .iter()
+            .find(|(from, _)| *from == id)
+            .map_or(id, |(_, to)| to)
+    }
+
+    /// Returns the alias TfL's arrivals use `id` for, if any: `910GWCHAPEL` → `910GWCHAPXR`.
+    /// See [`Network::resolve`], which only follows it when the line needs it.
+    #[must_use]
+    pub fn station_alias(id: &str) -> Option<&'static str> {
+        STATION_ALIASES
+            .iter()
+            .find(|(from, _)| *from == id)
+            .map(|(_, to)| *to)
+    }
+
+    /// Returns the core station a prediction at main-line terminus `id` on `platform` really is
+    /// for: `910GPADTON` platform A → `910GPADTLL` (Paddington's Elizabeth line core station).
+    /// `None` for any other id or platform.
+    #[must_use]
+    pub fn core_platform(id: &str, platform: Option<&str>) -> Option<&'static str> {
+        platform
+            .filter(|name| CORE_PLATFORM_NAMES.contains(name))
+            .and_then(|_| CORE_PLATFORMS.iter().find(|(from, _)| *from == id))
+            .map(|(_, to)| *to)
+    }
+
+    /// Finds the station of `line` that an id from TfL's arrivals means: the id itself if `line`
+    /// stops there, else the station it names the same platforms as ([`Network::same_station`]),
+    /// else its alias ([`Network::station_alias`]) if `line` stops there. `None` if none of
+    /// those is a station of `line`.
+    ///
+    /// For example, Elizabeth line predictions at `910GWCHAPEL` (the Overground's Whitechapel
+    /// id) resolve to `910GWCHAPXR`, while Windrush predictions there stay at `910GWCHAPEL`.
+    #[must_use]
+    pub fn resolve(&self, line: Line, id: &str) -> Option<&Station> {
+        let on_line = |id: &str| {
+            self.station(&StationId::new(id))
+                .filter(|s| s.lines.contains(&line))
+        };
+        on_line(id)
+            .or_else(|| on_line(Self::same_station(id)))
+            .or_else(|| Self::station_alias(id).and_then(on_line))
+    }
+
+    /// Returns the stations in the same interchange complex as `id` ([`Station::hub`]),
+    /// including `id`'s own; just that station if it has no hub, and empty if there's no such
+    /// station.
+    #[must_use]
+    pub fn hub_of(&self, id: &StationId) -> Vec<&Station> {
+        let Some(station) = self.station(id) else {
+            return Vec::new();
+        };
+        match &station.hub {
+            Some(hub) => self
+                .stations
+                .iter()
+                .filter(|s| s.hub.as_ref() == Some(hub))
+                .collect(),
+            None => vec![station],
+        }
+    }
+
+    /// Returns every line that stops anywhere in `id`'s interchange complex
+    /// ([`Network::hub_of`]), sorted: Tube Liverpool Street gives its own four lines plus the
+    /// Elizabeth line and the Weaver. Empty if there's no such station.
+    #[must_use]
+    pub fn hub_lines(&self, id: &StationId) -> Vec<Line> {
+        let mut lines: Vec<Line> = self
+            .hub_of(id)
+            .into_iter()
+            .flat_map(|s| s.lines.iter().copied())
+            .collect();
+        lines.sort_unstable();
+        lines.dedup();
+        lines
+    }
+
+    /// Returns the stations of every interchange complex, by hub id, each list in network
+    /// order. Stations with no hub are left out; a hub may hold a single station.
+    #[must_use]
+    pub fn hubs(&self) -> BTreeMap<&str, Vec<&Station>> {
+        let mut hubs: BTreeMap<&str, Vec<&Station>> = BTreeMap::new();
+        for station in &self.stations {
+            if let Some(hub) = &station.hub {
+                hubs.entry(hub.as_str()).or_default().push(station);
+            }
+        }
+        hubs
+    }
+
     /// Returns the stations next to `id` on `line`; empty if `line` doesn't stop there.
     #[must_use]
     pub fn neighbours(&self, line: Line, id: &StationId) -> &[StationId] {
@@ -277,21 +458,24 @@ struct Builder {
 
 impl Builder {
     fn add_station(&mut self, line: Line, stop: &StopPoint) {
-        let i = *self
-            .station_index
-            .entry(stop.id.clone())
-            .or_insert_with(|| {
-                self.stations.push(Station {
-                    id: StationId::new(&stop.id),
-                    name: everyday_name(&stop.name).to_owned(),
-                    pos: LatLon {
-                        lat: stop.lat,
-                        lon: stop.lon,
-                    },
-                    lines: Vec::new(),
-                });
-                self.stations.len() - 1
+        let id = Network::same_station(&stop.id);
+        let i = *self.station_index.entry(id.to_owned()).or_insert_with(|| {
+            self.stations.push(Station {
+                id: StationId::new(id),
+                name: everyday_name(&stop.name).to_owned(),
+                pos: LatLon {
+                    lat: stop.lat,
+                    lon: stop.lon,
+                },
+                lines: Vec::new(),
+                hub: stop
+                    .top_most_parent_id
+                    .as_deref()
+                    .filter(|parent| parent.starts_with(HUB_PREFIX))
+                    .map(str::to_owned),
             });
+            self.stations.len() - 1
+        });
         let lines = &mut self.stations[i].lines;
         if let Err(at) = lines.binary_search(&line) {
             lines.insert(at, line);
@@ -299,29 +483,23 @@ impl Builder {
     }
 
     fn add_edge(&mut self, line: Line, a: &StopPoint, b: &StopPoint) {
-        if a.id == b.id {
+        let (a_id, b_id) = (Network::same_station(&a.id), Network::same_station(&b.id));
+        if a_id == b_id {
             return;
         }
-        let key = if a.id < b.id {
-            (line, a.id.clone(), b.id.clone())
+        let key = if a_id < b_id {
+            (line, a_id.to_owned(), b_id.to_owned())
         } else {
-            (line, b.id.clone(), a.id.clone())
+            (line, b_id.to_owned(), a_id.to_owned())
         };
         if self.seen_edges.insert(key) {
+            // The kept station's position, so the straight path ends on its dot.
+            let pos = |id: &str| self.stations[self.station_index[id]].pos;
             self.edges.push(Edge {
                 line,
-                a: StationId::new(&a.id),
-                b: StationId::new(&b.id),
-                path: vec![
-                    LatLon {
-                        lat: a.lat,
-                        lon: a.lon,
-                    },
-                    LatLon {
-                        lat: b.lat,
-                        lon: b.lon,
-                    },
-                ],
+                a: StationId::new(a_id),
+                b: StationId::new(b_id),
+                path: vec![pos(a_id), pos(b_id)],
             });
         }
     }
@@ -337,9 +515,18 @@ fn one_per_line<T: Serialize>(items: &[T]) -> Result<String, serde_json::Error> 
     Ok(out)
 }
 
-/// Drops TfL's " Underground Station" suffix: `"Oxford Circus Underground Station"` → `"Oxford Circus"`.
-fn everyday_name(name: &str) -> &str {
-    name.strip_suffix(STATION_SUFFIX).unwrap_or(name)
+/// Drops TfL's " Underground Station" or " Rail Station" suffix:
+/// `"Oxford Circus Underground Station"` → `"Oxford Circus"`,
+/// `"London Paddington Rail Station"` → `"London Paddington"`.
+#[must_use]
+pub fn everyday_name(name: &str) -> &str {
+    if BARE_STATION_NAMES.contains(&name) {
+        return name.strip_suffix(" Station").unwrap_or(name);
+    }
+    STATION_SUFFIXES
+        .iter()
+        .find_map(|suffix| name.strip_suffix(suffix))
+        .unwrap_or(name)
 }
 
 /// Parses one of TfL's `lineStrings`: JSON text holding a list of `[lon, lat]` polylines.

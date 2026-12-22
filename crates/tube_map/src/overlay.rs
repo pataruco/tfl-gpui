@@ -115,6 +115,10 @@ const CURSOR_BOX: (f32, f32, f32, f32) = (-4.0, -4.0, 16.0, 22.0);
 /// Side of a line's colour swatch in a tooltip.
 const SWATCH: f32 = 10.0;
 
+/// Width of a hollow swatch's coloured edge: of [`SWATCH`]'s 10 px, 3 each side leave a 4 px
+/// middle, about the share a hollow line leaves (M12a).
+const HOLLOW_EDGE: f32 = 3.0;
+
 /// Builds the tooltip for `tooltip` beside the pointer at `cursor` (window coordinates).
 ///
 /// It sits below and to the right of the pointer. `anchored` moves it to the other side of the
@@ -149,7 +153,7 @@ pub fn tooltip(tooltip: &Tooltip, cursor: Point<Pixels>, theme: &Theme) -> AnyEl
             .child(
                 line_row(*line, theme)
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(format!("{} line", line.name())),
+                    .child(line.full_name()),
             )
             .children(destination.as_ref().map(|d| div().child(format!("To {d}"))))
             .children(next.as_ref().map(|n| div().child(format!("Next: {n}")))),
@@ -179,13 +183,18 @@ fn line_row(line: Line, theme: &Theme) -> gpui::Div {
         .child(swatch(line, theme.tooltip_border))
 }
 
-/// `line`'s colour swatch, outlined in `border`.
+/// `line`'s colour swatch: filled and outlined in `border`, or for a hollow line (the
+/// Overground), a square ring of its colour around whatever lies behind, as the line is drawn.
 pub fn swatch(line: Line, border: Hsla) -> gpui::Div {
-    div()
-        .flex_none()
-        .size(px(SWATCH))
-        .rounded_sm()
-        .border_1()
-        .border_color(border)
-        .bg(rgb(line.colour()))
+    let square = div().flex_none().size(px(SWATCH)).rounded_sm();
+    if line.is_hollow() {
+        square
+            .border(px(HOLLOW_EDGE))
+            .border_color(rgb(line.colour()))
+    } else {
+        square
+            .border_1()
+            .border_color(border)
+            .bg(rgb(line.colour()))
+    }
 }

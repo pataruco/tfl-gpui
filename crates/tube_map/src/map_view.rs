@@ -48,6 +48,10 @@ const KEY_CONTEXT: &str = "MapView";
 /// (Amersham, Upminster, Morden…) aren't cut off.
 const FIT_MARGIN: f64 = 24.0;
 
+/// Whether the street map shows when the app starts (M11); the choice isn't remembered. The
+/// tile view, the network view's hollow-line fill and `MapView::tiles_on` all start from it.
+const TILES_AT_START: bool = true;
+
 /// Zoom levels per keypress: one level doubles the scale, the step web maps use.
 const KEY_ZOOM_STEP: f64 = 1.0;
 
@@ -181,11 +185,11 @@ impl MapView {
         let camera = Rc::new(Cell::new(Camera::default()));
         let tile_view = {
             let (geometry, camera) = (Arc::clone(&geometry), Rc::clone(&camera));
-            cx.new(|cx| TileView::new(geometry, camera, window, cx))
+            cx.new(|cx| TileView::new(geometry, camera, TILES_AT_START, window, cx))
         };
         let network_view = {
             let (geometry, camera) = (Arc::clone(&geometry), Rc::clone(&camera));
-            cx.new(|cx| NetworkView::new(geometry, camera, window, cx))
+            cx.new(|cx| NetworkView::new(geometry, camera, TILES_AT_START, window, cx))
         };
         let names_view = {
             let (geometry, camera) = (Arc::clone(&geometry), Rc::clone(&camera));
@@ -198,7 +202,7 @@ impl MapView {
             rebuild_generation: 0,
             status: StatusState::default(),
             panel_open: true,
-            tiles_on: true,
+            tiles_on: TILES_AT_START,
             names: Rc::new(names),
             live: LiveState::default(),
             trains: Rc::new(Vec::new()),
@@ -230,7 +234,7 @@ impl MapView {
             return;
         }
         let network = self.geometry.network();
-        let new: Vec<Train> = group_trains(self.live.predictions());
+        let new: Vec<Train> = group_trains(self.live.predictions(), network);
         let old: Vec<Train> = self.trains.iter().map(|m| m.train.clone()).collect();
         let mut previous: Vec<Option<&Motion>> = vec![None; new.len()];
         for (o, n) in match_trains(&old, &new) {
@@ -488,6 +492,9 @@ impl MapView {
         let on = self.tiles_on;
         self.tile_view
             .update(cx, |view, cx| view.set_enabled(on, cx));
+        // The hollow lines' middle changes with the tiles under it.
+        self.network_view
+            .update(cx, |view, cx| view.set_tiles(on, cx));
         cx.notify();
     }
 

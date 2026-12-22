@@ -32,7 +32,8 @@ pub enum Tooltip {
     Station {
         /// Its name as drawn on the map.
         name: String,
-        /// The visible lines that stop there, in [`Line`] order.
+        /// The visible lines that stop anywhere in its interchange complex (M12a), in [`Line`]
+        /// order: the Tube's Paddington lists the Elizabeth line too.
         lines: Vec<Line>,
     },
 }
@@ -166,14 +167,12 @@ impl Hover {
                     .network()
                     .stations()
                     .get(*stations.stations.get(i)?)?;
-                let mut lines: Vec<Line> = station
-                    .lines
-                    .iter()
-                    .copied()
+                let lines: Vec<Line> = geometry
+                    .network()
+                    .hub_lines(&station.id)
+                    .into_iter()
                     .filter(|line| geometry.visible().contains(line))
                     .collect();
-                lines.sort_unstable();
-                lines.dedup();
                 Some(Tooltip::Station {
                     name: display_name(&station.name),
                     lines,
@@ -223,6 +222,8 @@ mod tests {
     const OXFORD_CIRCUS: &str = "940GZZLUOXC";
     const WARREN_STREET: &str = "940GZZLUWRR";
     const PADDINGTON_HC: &str = "940GZZLUPAH";
+    const LIVERPOOL_STREET: &str = "940GZZLULVT";
+    const LIVERPOOL_STREET_MAIN_LINE: &str = "910GLIVST";
 
     /// A point with no station near it in [`viewport`]: see `empty_spot_is_empty`.
     const EMPTY: ScreenPx = ScreenPx { x: 20.0, y: 20.0 };
@@ -400,7 +401,56 @@ mod tests {
             station_tooltip(&geometry, view, cursor),
             Some(Tooltip::Station {
                 name: "Paddington".to_owned(),
-                lines: vec![Line::Circle, Line::HammersmithCity],
+                // The whole complex: the other Tube station's and the Elizabeth line's too.
+                lines: vec![
+                    Line::Bakerloo,
+                    Line::Circle,
+                    Line::District,
+                    Line::HammersmithCity,
+                    Line::Elizabeth
+                ],
+            })
+        );
+    }
+
+    #[test]
+    fn station_lists_its_complex_lines_that_are_shown() {
+        let mut geometry = geometry();
+        let liverpool_street = |geometry: &Geometry, id: &str| {
+            let view = viewport(geometry, id);
+            let cursor = centre(geometry, id, &view);
+            station_tooltip(geometry, view, cursor)
+        };
+        let all = vec![
+            Line::Central,
+            Line::Circle,
+            Line::HammersmithCity,
+            Line::Metropolitan,
+            Line::Elizabeth,
+            Line::Weaver,
+        ];
+        // The Tube's and the Weaver's stations both list the whole complex.
+        for id in [LIVERPOOL_STREET, LIVERPOOL_STREET_MAIN_LINE] {
+            assert_eq!(
+                liverpool_street(&geometry, id),
+                Some(Tooltip::Station {
+                    name: "Liverpool Street".to_owned(),
+                    lines: all.clone(),
+                }),
+                "{id}"
+            );
+        }
+        // A hidden line is left out, even one at another station of the complex.
+        let no_elizabeth = Line::ALL
+            .into_iter()
+            .filter(|&l| l != Line::Elizabeth)
+            .collect();
+        geometry.set_visible(&no_elizabeth);
+        assert_eq!(
+            liverpool_street(&geometry, LIVERPOOL_STREET),
+            Some(Tooltip::Station {
+                name: "Liverpool Street".to_owned(),
+                lines: all.into_iter().filter(|&l| l != Line::Elizabeth).collect(),
             })
         );
     }

@@ -1,10 +1,12 @@
 //! Tests for real track curves (milestone M6): chaining OSM ways, snapping stations, cutting
 //! curves, the matching rules, and per-zoom simplification.
 
+use std::collections::HashMap;
+
 use tube_core::{
     Edge, Fallback, Geometry, LatLon, Line, Network, OsmRoute, OsmSnapshot, OsmStop, OsmWay,
     Outcome, Station, StationId, Track, Viewport, chain_ways, curve_network, distance_m,
-    parse_full_relation, parse_route_ids, warp_join,
+    line_from_tags, parse_full_relation, parse_route_ids, routes_query, warp_join,
 };
 
 // --- Helpers: build small worlds in metres east/north of a point in London ---
@@ -29,6 +31,7 @@ fn station(id: &str, pos: LatLon) -> Station {
         name: id.to_owned(),
         pos,
         lines: vec![Line::Victoria],
+        hub: None,
     }
 }
 
@@ -457,6 +460,7 @@ fn east_west_on(line: Line, lines: &[Line]) -> Network {
         name: id.to_owned(),
         pos,
         lines: lines.to_vec(),
+        hub: None,
     };
     let stations = vec![station("A", at(0.0, 0.0)), station("B", at(1000.0, 0.0))];
     let edges = vec![Edge {
@@ -607,14 +611,96 @@ fn a_relation_that_is_not_a_tube_route_is_skipped() {
 }
 
 #[test]
-fn parses_route_ids_from_overpass_keeping_tube_lines() {
+fn parses_route_ids_from_overpass_keeping_our_lines() {
+    // The three ways our rail lines are tagged (2026-12-22): the Elizabeth line and most
+    // Overground routes say `network=National Rail`, Liberty `network=London Overground` with no
+    // `network:metro`. The DLR (a service code as `ref`) isn't on the map yet.
     let answer = r#"{"elements": [
-      {"type": "relation", "id": 5, "tags": {"ref": "Victoria"}},
-      {"type": "relation", "id": 3, "tags": {"ref": "Elizabeth"}},
-      {"type": "relation", "id": 4, "tags": {"ref": "Waterloo & City"}},
-      {"type": "relation", "id": 5, "tags": {"ref": "Victoria"}}
+      {"type": "relation", "id": 5, "tags": {"route": "subway", "ref": "Victoria"}},
+      {"type": "relation", "id": 3, "tags": {"route": "subway", "ref": "Elizabeth"}},
+      {"type": "relation", "id": 4, "tags": {"route": "subway", "ref": "Waterloo & City"}},
+      {"type": "relation", "id": 5, "tags": {"route": "subway", "ref": "Victoria"}},
+      {"type": "relation", "id": 14773905, "tags": {"route": "train", "network": "National Rail",
+        "network:metro": "Elizabeth line", "ref": "Elizabeth"}},
+      {"type": "relation", "id": 9674325, "tags": {"route": "train", "network": "National Rail",
+        "network:metro": "London Overground", "ref": "Mildmay"}},
+      {"type": "relation", "id": 9752356, "tags": {"route": "train",
+        "network": "London Overground", "ref": "Liberty"}},
+      {"type": "relation", "id": 7, "tags": {"route": "train", "ref": "Elizabeth line"}},
+      {"type": "relation", "id": 8, "tags": {"route": "train", "ref": "Victoria"}},
+      {"type": "relation", "id": 7772554, "tags": {"route": "light_rail",
+        "network": "Docklands Light Railway", "ref": "B-L"}}
     ]}"#;
-    assert_eq!(parse_route_ids(answer).expect("parses"), vec![4, 5]);
+    assert_eq!(
+        parse_route_ids(answer).expect("parses"),
+        vec![4, 5, 9_674_325, 9_752_356, 14_773_905]
+    );
+}
+
+/// OSM tags as key–value pairs.
+type Tags<'a> = &'a [(&'a str, &'a str)];
+
+#[test]
+fn line_from_tags_needs_route_and_ref() {
+    let tags = |pairs: &[(&str, &str)]| -> HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|&(k, v)| (k.to_owned(), v.to_owned()))
+            .collect()
+    };
+    let cases: [(Tags, Option<Line>); 7] = [
+        (
+            &[("route", "subway"), ("ref", "Hammersmith & City")],
+            Some(Line::HammersmithCity),
+        ),
+        (
+            &[("route", "train"), ("ref", "Elizabeth")],
+            Some(Line::Elizabeth),
+        ),
+        (
+            &[("route", "train"), ("ref", "Windrush")],
+            Some(Line::Windrush),
+        ),
+        (&[("route", "subway"), ("ref", "Windrush")], None),
+        (&[("route", "train"), ("ref", "Central")], None),
+        (&[("ref", "Central")], None),
+        (&[("route", "train")], None),
+    ];
+    for (pairs, want) in cases {
+        assert_eq!(line_from_tags(&tags(pairs)), want, "{pairs:?}");
+    }
+}
+
+#[test]
+fn routes_query_asks_for_every_line() {
+    let query = routes_query();
+    assert!(
+        query.contains(r#"relation["route"="subway"]["network"="London Underground"];"#),
+        "{query}"
+    );
+    assert!(
+        query.contains(
+            r#"relation["route"="train"]["ref"~"^(Elizabeth|Liberty|Lioness|Mildmay|Suffragette|Weaver|Windrush)$"](51.2,-1.1,51.9,0.5);"#
+        ),
+        "{query}"
+    );
+    assert!(
+        query.starts_with("[out:json]") && query.ends_with("out tags;"),
+        "{query}"
+    );
+    assert!(!query.contains('\n'), "{query}");
+}
+
+#[test]
+fn a_rail_relation_from_the_osm_api_is_kept() {
+    let rail = FULL_RELATION.replace(
+        r#""route": "subway", "ref": "Hammersmith & City""#,
+        r#""route": "train", "network": "National Rail", "ref": "Suffragette""#,
+    );
+    let (route, _) = parse_full_relation(&rail, 99)
+        .expect("parses")
+        .expect("a Suffragette route");
+    assert_eq!(route.line, Line::Suffragette);
 }
 
 #[test]

@@ -26,7 +26,11 @@ only.
 | Shared track | Lines that share track drawn side by side, like the Tube map | builder |
 | Station names | Drawn on the map when zoomed in (zoom ≥ 14), never overlapping | builder |
 | Code style | [Microsoft Pragmatic Rust Guidelines](https://github.com/microsoft/rust-guidelines): lints, canonical error structs, documented constants, `tracing`, `mimalloc` | builder |
-| Lines | The 11 Tube lines for v1 | proposal |
+| Lines | The 11 Tube lines for v1; M12a adds the Elizabeth line and the 6 Overground lines (Liberty, Lioness, Mildmay, Suffragette, Weaver, Windrush) as separate lines; the DLR is M12b | proposal, then builder |
+| Line order (M12a) | The 11 Tube lines as before, then the Elizabeth line, then the Overground lines alphabetically (a slot for the DLR after the Tube in M12b) | builder |
+| New colours (M12a) | TfL's official values; the Overground drawn hollow (a double line, as on the TfL map), the Elizabeth line solid | builder |
+| Interchanges (M12a) | Each mode keeps its own station and capsule; stations of one complex are joined by a thin connector and share one name | builder |
+| Panel (M12a) | Small mode headers: Underground, Elizabeth line, Overground | builder |
 | Layout | Geographic only | proposal |
 | Repo shape | Cargo workspace: `tube_core` (no GPUI) + `tube_map` (the GPUI app) | proposal |
 | Station/track data | Generated once into a committed `data/network.json` | proposal |
@@ -36,8 +40,9 @@ only.
 ## Goals, non-goals, anti-goals
 
 **Goals**
-- A macOS app showing the 11 Tube lines on a real map: line colours, stations, and trains that glide
-  along the real track, refreshed from TfL every 30 s.
+- A macOS app showing the 11 Tube lines (and, from M12a, the Elizabeth line and the Overground) on
+  a real map: line colours, stations, and trains that glide along the real track, refreshed from
+  TfL every 30 s.
 - Real track curves; shared track drawn side by side; station names when zoomed in; pan and zoom
   (drag, scroll, trackpad pinch, keys); hover tooltips; a line panel with live status; an OSM
   street-map toggle.
@@ -45,7 +50,8 @@ only.
 
 **Non-goals (v1)**
 - Linux/Windows builds, packaging, code signing, distribution, a per-user API-key flow.
-- DLR, Elizabeth line, Overground (same APIs, different ids — a natural v2).
+- The DLR, until M12b: its predictions carry no `vehicleId` and no location, so trains need a builder
+  of their own. (The Elizabeth line and the Overground came in M12a.)
 - A schematic view.
 - A line order that never crosses at junctions (a research problem — see LOOM by Bast & Brosi).
 - Map or widget crates (`gpui-maps`, `ely-maps`, `gpui-component`) — they'd do the learning for you.
@@ -104,12 +110,24 @@ only.
   normaliser plus an alias table.
 - `vehicleId` isn't unique: lines share ids, and on the sub-surface lines (Circle, District, H&C,
   Metropolitan) one id can cover several trains ("000", "010") and one train can be listed under two lines.
+- **M12a (checked live 2026-12-22).** New line ids `elizabeth liberty lioness mildmay suffragette
+  weaver windrush`; their modes are `elizabeth-line` and `overground`. One arrivals URL takes all 18
+  ids (about 8,700 predictions with the DLR, 335 KB gzipped). Status: `GET
+  /Line/Mode/tube,elizabeth-line,overground/Status`. Rail predictions have a blank
+  `currentLocation`, a unique `vehicleId` per service, names ending " Rail Station", and reach 2 hours
+  ahead, with a vehicle's next trip under the same id. Route sequences carry each stop's
+  `topMostParentId`: a `HUB…` id names an interchange complex (Paddington's four stations are
+  `HUBPAD`). A few arrivals use another id of the same complex than the route
+  (`910GWCHAPEL` for the Elizabeth line's `910GWCHAPXR`, and Farringdon, Abbey Wood, New Cross).
 - Credit: "Powered by TfL Open Data" plus Ordnance Survey / Geomni lines — confirm the exact wording on
   TfL's transport-data terms page.
 - Colours aren't in the API. TfL line-diagram values (via TfL's forum — verify): Bakerloo `#B26313` ·
   Central `#DC241F` · Circle `#FFD329` · District `#007D32` · H&C `#F4A9BE` · Jubilee `#A1A5A7` ·
   Metropolitan `#9B0058` · Northern `#000000` · Piccadilly `#0019A8` · Victoria `#0098D8` ·
-  Waterloo & City `#93CEBA`.
+  Waterloo & City `#93CEBA`. M12a, TfL's digital colours (they match OSM's `colour` tags):
+  Elizabeth `#6950A1` · Liberty `#61686B` · Lioness `#FFA600` · Mildmay `#006FE6` · Suffragette
+  `#18A95D` · Weaver `#9B0058` (the Metropolitan's) · Windrush `#DC241F` (the Central's). The two
+  shared colours are told apart by the hollow style.
 
 **OpenStreetMap track (for real curves)** — OSM maps each Tube service as a `route=subway` relation
 tagged `network=London Underground`: 98 relations, one per service pattern and direction (plus a
@@ -122,7 +140,10 @@ mirrors in turn) and each relation comes from the OSM API's `relation/{id}/full.
 every node's coordinates and tags. 28 of the 98 relations were edited in the month before, so the
 trimmed result is committed as `data/osm/routes.json` and only refreshed on request. Licence ODbL: credit
 "© OpenStreetMap contributors"; `network.json` becomes ODbL-derived data. OSM's colour tags differ
-from TfL's (Central `#e42313` vs `#DC241F`) — keep TfL's.
+from TfL's (Central `#e42313` vs `#DC241F`) — keep TfL's. From M12a one Overpass query lists both
+the Tube relations and the `route=train` relations whose `ref` is one of the new lines (Elizabeth,
+Liberty, Lioness, Mildmay, Suffragette, Weaver, Windrush) inside 51.2,−1.1,51.9,0.5; a relation
+belongs to a line by its `route` and `ref` tags (`osm::line_from_tags`).
 
 **OSM tiles** — `https://tile.openstreetmap.org/{z}/{x}/{y}.png`. Desktop apps are allowed with a
 distinct, stable User-Agent (app name and version; a contact is optional, and as built in M11 the
@@ -157,7 +178,8 @@ tfl-gpui/
 ├─ Cargo.toml                 # [workspace]; gpui + gpui_platform pinned once; [patch.crates-io]
 ├─ crates/
 │  ├─ tube_core/              # plain Rust, no GPUI → `cargo test -p tube_core` stays fast
-│  │  ├─ src/line.rs          # enum Line: TfL ids, OSM refs, colours
+│  │  ├─ src/line.rs          # enum Line and Mode: TfL ids, OSM refs, colours, hollow style
+│  │  ├─ src/hubs.rs          # connectors joining an interchange complex's capsules (M12a)
 │  │  ├─ src/tfl.rs           # TfL serde types + ureq client
 │  │  ├─ src/osm.rs           # OSM route relations: parsing + the committed snapshot
 │  │  ├─ src/network.rs       # stations, station-to-station edges with paths, adjacency
@@ -200,7 +222,8 @@ flowchart LR
   OSM["OSM tiles"] --> Cache["tile cache: disk + memory"] --> TiL["tile layer"]
 ```
 
-Layers, bottom to top: tiles · line strands · station capsules · trains · station names (zoom ≥ 14) ·
+Layers, bottom to top: tiles · line strands (hollow Overground middles included) · interchange
+connectors and station capsules · trains · station names (zoom ≥ 14) ·
 tooltip · status bar (last update, map toggle, credits) · side panel.
 
 **Station-to-station paths.** Every piece of line between two adjacent stations is a polyline — two
@@ -221,7 +244,9 @@ as data changes, not rewrites.
 4. Merge groups with the same `vehicleId` whose next stop is the same station within 60 s
    (near-duplicates from two reporting sources).
 5. Within a group keep the earliest record per station. The train's line (colour, panel toggle) is the
-   `lineId` on most of its records.
+   `lineId` on most of its records; on a tie, the line with more records at a station id of its own
+   (M12a: TfL lists a Windrush train's Clapham Junction arrival under the Mildmay too, at
+   `910GCLPHMJC`), then the line first in `Line` order.
 6. Match trains between polls by shared prediction `id`s (stable across refreshes), not by `vehicleId`.
 
 ### Placing a train
@@ -252,7 +277,7 @@ against OSM on 2026-12-11; each fixes a case that failed without it.
    2. the line's relations stopping at them the other way;
    3. the same two groups from lines that share track with it (Circle, District, H&C and
       Metropolitan with each other; Piccadilly with District and Metropolitan; Metropolitan with
-      Jubilee), reported as borrowed;
+      Jubilee; from M12a, Lioness with Bakerloo and Mildmay with District), reported as borrowed;
    4. every relation of the line, reported as not stopping at both.
 
    Each direction's track can run tens of metres from the other's, so taking every edge from the
@@ -296,9 +321,13 @@ the real data with a prototype before they were written in Rust.
    THROUGH_DOT = −0.5. They live in `StrandParams`.
 1. **May share.** Two lines may be drawn as one bundle only if they are the same line or the pair is
    in the table `Line::shares_track_with`: every pair within {Circle, District, H&C, Met}, plus
-   {Picc, District}, {Picc, Met} and {Met, Jubilee}. Every merge in rules 3, 5 and 7 must pass this
-   gate. Deep-tube pairs that run close together (Northern and Victoria at Euston, Central and
-   District at Mile End) are never bundled, even where they draw on top of each other.
+   {Picc, District}, {Picc, Met} and {Met, Jubilee}, and from M12a {Lioness, Bakerloo} (Queen's
+   Park – Harrow & Wealdstone) and {Mildmay, District} (Gunnersbury – Richmond). Every merge in
+   rules 3, 5 and 7 must pass this gate. Deep-tube pairs that run close together (Northern and
+   Victoria at Euston, Central and District at Mile End) are never bundled, even where they draw on
+   top of each other; nor are the Elizabeth line and the Overground lines with anything else.
+   Where an Overground line stops at a Tube line's own platforms, the two ids are one station
+   (`Network::same_station`), so the pair can share corridors.
 2. **Running together.** near(E→F) is the share of E's 10 m samples that lie within TOL of polyline
    F. E and F run together if near(E→F) ≥ FRAC and near(F→E) ≥ FRAC.
 3. **Pair corridors.** Group edges by unordered station pair. Inside a group, join two edges if they
@@ -344,7 +373,8 @@ the real data with a prototype before they were written in Rust.
    metres if both carry at least 2 lines, else 0.001. Add the constraints heaviest first to a parity
    union-find; skip and report any that contradicts it.
 10. **Slots.** Lines take the order `strands::SLOT_ORDER`, as on the Tube map: Metropolitan, H&C,
-    Circle, District, Piccadilly, Jubilee, Central, Bakerloo, Northern, Victoria, W&C. On a
+    Circle, District, (Mildmay,) Piccadilly, Jubilee, Central, Bakerloo, (Lioness,) Northern,
+    Victoria, W&C, then (M12a) Elizabeth, Liberty, Suffragette, Weaver, Windrush. On a
     corridor with n visible lines, line i sits (i − (n−1)/2) × SPACING px to the left of the drawn
     direction, where left of t is (t.y, −t.x).
 11. **Strands per whole zoom level z.** Project the corridor's curve to pixels at z and simplify it
@@ -371,7 +401,10 @@ the real data with a prototype before they were written in Rust.
 15. **Visibility.** Hidden lines leave every line set before rules 8–11: slots rebalance and
     corridors with no visible line are not drawn. Rules 1–7 run once, over all lines.
 16. **Drawing.** Stroke each (corridor, line) strand once, with round joins, all of one line's
-    strands in one path: halos first, then colours. Capsules go on top.
+    strands in one path: halos first, then colours. Hollow lines (the Overground, M12a) are
+    painted before the solid ones, each as its colour at full width and then its middle at 45 %
+    of the width in the hollow fill (see "Interchanges and the Overground"). Interchange
+    connectors and capsules go on top.
 
 ### Station names
 Placed by `tube_core::labels`, drawn by the app's names layer. The rules were measured on the real
@@ -398,8 +431,15 @@ light hold (HOLD = 6) and the repair step.
    - Real qualifiers stay: "Kensington (Olympia)".
    - Six names change on today's data: Edgware Road ×2, Hammersmith ×2, Paddington (H&C
      Line)-Underground, Shepherd's Bush (Central).
-4. **Importance.** Count:
-   - 10 for each line;
+   - M12a: the stored name has already lost " Underground Station" or " Rail Station". "(London)"
+     goes too ("Stratford (London)" → "Stratford"); "London " goes only from Euston, Liverpool
+     Street and Paddington (the termini that occur; "London Bridge" stays); "Shepherds Bush" is
+     spelled "Shepherd's Bush" and "New Cross ELL" "New Cross". "(Olympia)", "(Berks)" and
+     "(for ExCel)" stay.
+4. **Importance.** Counted over the station's whole interchange complex (M12a: every station
+   with the same `Station::hub`; a station with no hub counts alone), so all of a complex's
+   stations score the same:
+   - 10 for each line stopping anywhere in it;
    - +10 if the station has 2 or more lines (an interchange);
    - +6 for a rail hub: Paddington, Marylebone, Euston, King's Cross St. Pancras, Liverpool Street,
      London Bridge, Waterloo, Victoria, Charing Cross, Cannon Street, Stratford;
@@ -408,12 +448,24 @@ light hold (HOLD = 6) and the repair step.
 
    `order_key` = (−importance, display name, station id). Sort ascending; the first is placed
    first. Names compare as Rust `String`s.
-5. **Same name.** Stations that share a display name and are less than DUP_M = 500 m apart get one
-   name, at every level. The name goes on the first in `order_key`. Today this hides 940GZZLUERB
-   (Edgware Road, Bakerloo), 940GZZLUHSD (Hammersmith, District/Piccadilly) and 940GZZLUPAH
-   (Paddington, Circle/H&C). Their capsules still block other names. Twins are worked out only
-   among stations that have a capsule at the level: when the kept twin's lines are all hidden, the
-   other twin is named (Bakerloo only: "Edgware Road" on 940GZZLUERB).
+5. **One name per complex, then per same name.**
+   - M12a: an interchange complex (stations with the same `Station::hub`) gets one name, on the
+     station that is most important on its own (rule 4 for that station alone); on a tie, the
+     one whose first line comes first in `Line` order, so the Tube before the Elizabeth line and
+     the Overground; then by display name and id. Tube Liverpool Street, Paddington and Canary
+     Wharf name their complexes; at Stratford the rail station (a junction and a terminus on its
+     own) does.
+   - Among the rest, stations that share a display name and are less than DUP_M = 500 m apart get
+     one name, at every level. The name goes on the most important; on a tie, on the one whose
+     first line comes first in `Line` order, as in a complex; then by id. This now only matters
+     where there is no hub: 940GZZLUERB (Edgware Road, Bakerloo) and 910GBTHNLGR (the Weaver's
+     Bethnal Green, 463 m from the Central's, which keeps the name) go unnamed.
+   - With every line shown, 31 of the 411 stations go unnamed; with only the Tube, 940GZZLUERB,
+     940GZZLUHSD (Hammersmith, District/Piccadilly) and 940GZZLUPAH (Paddington, Circle/H&C), as
+     before M12a. Unnamed stations' capsules still block other names.
+   - Both are worked out only among stations that have a capsule at the level: when the named
+     station's lines are all hidden, another station is named (Bakerloo only: "Edgware Road" on
+     940GZZLUERB).
 6. **Capsule axis.** Each station has a unit axis n: the main corridor's normal from strands rule 14,
    the same one its capsule runs along. A dot has an axis too.
    - Sector k in 0..7 means the angle 45k° counter-clockwise from east, with y up: 0 E, 1 NE, 2 N,
@@ -507,8 +559,11 @@ Hit-tested by `tube_core::hit`, shown by the app's hover module and overlay (M9)
 1. **What shows.**
    - A train: its line (name and colour swatch), its destination, and its next stop with the time
      to it: "Next: Oxford Circus · 2 min".
-   - A station: its display name (station names rule 3) and the visible lines that stop there,
-     each with a swatch, in line order.
+   - A station: its display name (station names rule 3) and the visible lines that stop anywhere
+     in its interchange complex (M12a: the Tube's Paddington lists the Elizabeth line too), each
+     with a swatch, in line order. An Overground swatch is hollow.
+   - A train's line reads as a title: "Victoria line", "Elizabeth line" (not "Elizabeth line
+     line").
    - The destination is a display name too: "Hammersmith (H&C Line)" shows as "Hammersmith".
      TfL's placeholders ("Check Front of Train", "Out Of Service", "Circle Line") are not
      destinations: that row is left out.
@@ -568,12 +623,16 @@ Lists the lines, their live status and a show/hide toggle (M10).
    is the window less the panel: the first fit, a reset and hover all use the map's bounds.
 2. **Rows.** One per line, in `Line` order: colour swatch, name, worst status, and a box that is
    filled when the line is shown. A hidden line's row is dimmed. Clicking a row toggles its line.
-   Hovering a row shows TfL's reasons, if any, in a tooltip.
+   Hovering a row shows TfL's reasons, if any, in a tooltip. M12a: a small muted header starts
+   each mode's rows (Underground, Elizabeth line, Overground); an Overground swatch is a square
+   ring of its colour (3 px of a 10 px square) instead of a filled square. The 18 rows and 3
+   headers scroll in a short window.
 3. **Status.** Polled every 120 s (with arrivals every 30 s, 2.5 requests a minute). Every entry
    counts, whatever `isNow` says: TfL can mark a closure in force as not now. A line takes its worst
    entry by badness, highest first; ties keep the first. Its reasons are all its entries' reasons,
-   trimmed, blanks and repeats dropped. A line TfL leaves out shows "Unknown"; ids that aren't Tube
-   lines are ignored.
+   trimmed, blanks and repeats dropped. A line TfL leaves out shows "Unknown"; ids of lines not on
+   the map (the DLR) are ignored. M12a asks for the three modes on the map in one request:
+   `/Line/Mode/tube,elizabeth-line,overground/Status`.
 
    | Badness | Codes |
    |---|---|
@@ -596,6 +655,44 @@ Lists the lines, their live status and a show/hide toggle (M10).
 5. **Toggling.** The row changes at once. The strands are rebuilt for the new set of lines off the
    UI thread, then the map, names and hover all switch to the result. Only the newest rebuild is
    used. Trains and the status bar's train count follow the lines actually drawn.
+
+### Interchanges and the Overground
+Added in M12a with the Elizabeth line and the 6 Overground lines.
+
+1. **Stations.** One network station per NaPTAN id, so each mode keeps its own capsule (Paddington is
+   four: two Tube, the Elizabeth line's and the main line's). Exceptions, where two ids name the
+   same platforms: the Lioness's stations from Queen's Park to Harrow & Wealdstone are the
+   Bakerloo's, the Mildmay's Gunnersbury, Kew Gardens and Richmond are the District's, and Clapham
+   Junction's two Mildmay ids are one (`Network::same_station`). Each station keeps TfL's
+   `topMostParentId` as `hub` when it starts with `HUB`; 25 complexes join two or more stations.
+2. **Arrival ids.** `Network::resolve(line, id)` finds the station a prediction means: the id if the
+   line stops there, else the station it was merged into, else its alias (`910GWCHAPEL` →
+   `910GWCHAPXR` for the Elizabeth line only; the Windrush does stop at `910GWCHAPEL`). TfL also
+   lists each Elizabeth line core train at Paddington and Liverpool Street a second time under the
+   main-line id (`910GPADTON`, `910GLIVST`), platform A or B, same ETA; those records count at the
+   core station (`910GPADTLL`, `910GLIVSTLL`, `Network::core_platform`). When placing by time and
+   the next stop after S1 isn't adjacent to it (a train running fast past stations), the train
+   comes into S1 from the neighbour farthest from that stop.
+3. **Rail horizon.** For the Elizabeth line and the Overground only: drop predictions more than
+   RAIL_HORIZON_S = 1800 s ahead before grouping, then end each train's timeline at the first gap
+   longer than TRIP_GAP_S = 900 s between consecutive stops (a gap of exactly 900 s is kept). Rail
+   predictions reach 2 hours ahead and list a vehicle's next trip under the same id; the Tube's
+   never go past 30 minutes. They have no location, so placing uses arrival times alone (Placing
+   a train, rule 2). The Tube's rules don't change.
+4. **Hollow lines.** An Overground line is stroked at full width (3 px) in its colour, then at 45 %
+   of that width down the middle in the hollow fill, leaving two rails of about 0.8 px. The fill
+   is the window background without street tiles, and over the tiles near-white (`#FCFCFC`) in
+   light mode or near-black (`#141517`) in dark mode, so it doesn't read as a street. Hollow lines
+   are painted before the solid ones: a solid line crossing an Overground line stays whole. Side
+   by side strands work unchanged: each strand gets its own middle.
+5. **Connectors.** Stations of one complex that have a capsule are joined by the shortest set of
+   straight links between their capsule centres (a minimum spanning tree, `hubs::hub_links`; ties
+   to the lower index). They're stroked like a thin capsule, dark 4 px then white 1.5 px, with the
+   capsules' strokes: all dark outlines first, then all white fills, so a connector's white runs
+   into the capsules it joins. A complex with one visible station draws none. Connectors are not
+   hit-tested.
+6. **Names and hover.** One name per complex (station names rule 5), importance over the whole
+   complex (rule 4), and a station's tooltip lists the complex's visible lines (hover rule 1).
 
 ### Street tiles
 OpenStreetMap's standard tiles under the lines (M11), within OSM's tile usage policy.
@@ -670,6 +767,7 @@ in the plan.
 | M9 | Hover details | tooltips for trains and stations | hit-testing, `deferred` + `anchored` |
 | M10 | Line panel and status | show/hide lines, live status | layout, stateful elements, lists |
 | M11 | Street-map tiles | OSM tiles under the lines | images, caching, fetch queues |
+| M12a | More lines | the Elizabeth line and the Overground, hollow; joined interchanges | extending a model; drawing styles |
 
 ## What success looks like
 

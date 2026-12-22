@@ -4,17 +4,20 @@
 //! sum × font / 1000 × 1.06, plus padding. Expected values come from the Python prototype re-run
 //! with the same widths (`final/afm_fixture.py`); its every slot is in
 //! `fixtures/labels_expected_afm_slots.json`.
+//!
+//! The prototype only knew the Tube, so the tests comparing with it ([`TUBE`]) show only the Tube
+//! lines; the rest check every line ([`DATA`]).
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::LazyLock;
 use std::time::Instant;
 
 use tube_core::strands::Vec2;
 use tube_core::{
-    Geometry, LabelParams, LabelSize, LevelInput, Line, MAX_LABEL_LEVEL, MIN_LABEL_LEVEL, Network,
-    Placed, Placement, S_MAX, Sector, StationId, display_name, hits_capsule, importance, order_key,
-    overlap_interval,
+    DUP_M, Geometry, LabelParams, LabelSize, LevelInput, Line, MAX_LABEL_LEVEL, MIN_LABEL_LEVEL,
+    Mode, Network, Placed, Placement, S_MAX, Sector, StationId, display_name, hidden_twins,
+    hits_capsule, importance, order_key, overlap_interval,
 };
 
 /// Helvetica AFM advance widths in 1/1000 em, ASCII 32 to 126 (from the prototype's harness).
@@ -68,6 +71,15 @@ static DATA: LazyLock<Data> = LazyLock::new(|| {
     }
 });
 
+/// Names placed with only the Tube lines shown, as in the prototype.
+static TUBE: LazyLock<Placement> = LazyLock::new(|| {
+    let tube: Vec<Line> = Line::ALL
+        .into_iter()
+        .filter(|l| l.mode() == Mode::Tube)
+        .collect();
+    placed_with(&tube).1
+});
+
 fn levels() -> impl Iterator<Item = u8> {
     MIN_LABEL_LEVEL..=MAX_LABEL_LEVEL
 }
@@ -109,7 +121,7 @@ fn shown_at_every_level() {
         .map(StationId::new)
         .collect();
     for z in levels() {
-        let placed = DATA.placement.level(z);
+        let placed = TUBE.level(z);
         assert_eq!(placed.len(), 269, "z{z}");
         let named: HashSet<&StationId> = placed.iter().map(|l| &l.station).collect();
         let unnamed: HashSet<StationId> = DATA
@@ -117,12 +129,55 @@ fn shown_at_every_level() {
             .network()
             .stations()
             .iter()
+            .filter(|s| s.lines.iter().any(|l| l.mode() == Mode::Tube))
             .filter(|s| !named.contains(&s.id))
             .map(|s| s.id.clone())
             .collect();
         assert_eq!(unnamed, twins, "z{z}");
     }
-    assert!(find(DATA.placement.level(14), &id_of("Warren Street")).is_some());
+    assert!(find(TUBE.level(14), &id_of("Warren Street")).is_some());
+}
+
+#[test]
+fn shown_at_every_level_on_every_line() {
+    // M12: 411 stations. Each interchange complex gets one name (rule 5): the 25 complexes with
+    // two or more stations leave 29 unnamed (Paddington 3, Liverpool Street and Whitechapel 2
+    // each, 22 others 1). Same-name pairs outside a complex leave 2 more: the Bakerloo's Edgware
+    // Road and the Weaver's Bethnal Green (the Central's wins the tie on line order, as in a
+    // complex). 380 are named at every level.
+    let network = DATA.geometry.network();
+    let hidden = hidden_twins(network, DUP_M);
+    assert_eq!(hidden.len(), 31, "{hidden:?}");
+    for z in levels() {
+        let placed = DATA.placement.level(z);
+        assert_eq!(placed.len(), 380, "z{z}");
+        let named: HashSet<&StationId> = placed.iter().map(|l| &l.station).collect();
+        let unnamed: BTreeSet<StationId> = network
+            .stations()
+            .iter()
+            .filter(|s| !named.contains(&s.id))
+            .map(|s| s.id.clone())
+            .collect();
+        assert_eq!(unnamed, hidden, "z{z}");
+        for (hub, stations) in network.hubs() {
+            let with_name = stations.iter().filter(|s| named.contains(&s.id)).count();
+            assert_eq!(with_name, 1, "{hub} z{z}");
+        }
+        assert!(named.contains(&StationId::new("940GZZLUBLG")), "z{z}");
+        assert!(!named.contains(&StationId::new("910GBTHNLGR")), "z{z}");
+        // Who names a complex: the most important station on its own, the Tube on a tie.
+        for id in [
+            "940GZZLULVT",
+            "940GZZLUPAC",
+            "940GZZLUEUS",
+            "910GSTFD",
+            "940GZZLUSBC",
+            "940GZZLUCYF",
+            "910GHGHI",
+        ] {
+            assert!(named.contains(&StationId::new(id)), "{id} z{z}");
+        }
+    }
 }
 
 /// Exact overlap test for every pair, plus an independent check at 401 sampled scales.
@@ -242,8 +297,16 @@ fn importance_and_order() {
     assert_eq!(imp("King's Cross St. Pancras"), 76);
     assert_eq!(imp("Baker Street"), 60);
     assert_eq!(imp("Waterloo"), 59);
-    assert_eq!(imp("Liverpool Street"), 56);
     assert_eq!(imp("Bank"), 43);
+    // M12: importance counts the whole complex. Liverpool Street adds the Elizabeth line and
+    // the Weaver (56 → 79), Paddington the Elizabeth line (69), Stratford the Elizabeth line
+    // and the Mildmay (63); every station of a complex scores the same.
+    assert_eq!(imp("Liverpool Street"), 79);
+    assert_eq!(imp("Paddington"), 69);
+    assert_eq!(imp("Stratford"), 63);
+    for id in ["940GZZLULVT", "910GLIVSTLL", "910GLIVST"] {
+        assert_eq!(importance(network, &StationId::new(id)), 79, "{id}");
+    }
     let mut keyed: Vec<(u32, String, StationId)> = network
         .stations()
         .iter()
@@ -256,14 +319,17 @@ fn importance_and_order() {
         })
         .collect();
     keyed.sort_by(|a, b| order_key(a.0, &a.1, &a.2).cmp(&order_key(b.0, &b.1, &b.2)));
-    let first: Vec<&str> = keyed.iter().take(4).map(|k| k.1.as_str()).collect();
+    // A complex's stations share their importance and name, so they come together: the first
+    // four places.
+    let mut places: Vec<&str> = keyed.iter().map(|k| k.1.as_str()).collect();
+    places.dedup();
     assert_eq!(
-        first,
+        &places[..4],
         [
+            "Liverpool Street",
             "King's Cross St. Pancras",
-            "Baker Street",
-            "Waterloo",
-            "Liverpool Street"
+            "Paddington",
+            "Stratford"
         ]
     );
 }
@@ -287,8 +353,7 @@ fn slots() {
     for (name, want) in cases {
         let id = id_of(name);
         for (z, want) in levels().zip(want) {
-            let got =
-                find(DATA.placement.level(z), &id).map_or_else(|| "none".to_owned(), slot_name);
+            let got = find(TUBE.level(z), &id).map_or_else(|| "none".to_owned(), slot_name);
             if got != want {
                 wrong.push(format!("{name} z{z}: {got}, want {want}"));
             }
@@ -338,7 +403,7 @@ fn golden_file() {
     let mut differ = Vec::new();
     for z in levels() {
         let want = &golden[&z];
-        let placed = DATA.placement.level(z);
+        let placed = TUBE.level(z);
         let got: BTreeMap<&str, &Placed> = placed.iter().map(|l| (l.station.as_str(), l)).collect();
         for (id, (sector, push, offset)) in want {
             total += 1;
@@ -385,7 +450,7 @@ fn boundary_behaviour() {
     let mut side_changes = Vec::new();
     let mut moved = Vec::new();
     for z in MIN_LABEL_LEVEL..MAX_LABEL_LEVEL {
-        let (lower, upper) = (DATA.placement.level(z), DATA.placement.level(z + 1));
+        let (lower, upper) = (TUBE.level(z), TUBE.level(z + 1));
         let mut sides = 0;
         let mut jumps = 0;
         for a in lower {
@@ -416,7 +481,7 @@ fn boundary_behaviour() {
 #[test]
 fn sides_at_z14() {
     let mut count: BTreeMap<Sector, i32> = BTreeMap::new();
-    for label in DATA.placement.level(14) {
+    for label in TUBE.level(14) {
         *count.entry(label.slot.sector).or_default() += 1;
     }
     let want = [

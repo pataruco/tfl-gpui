@@ -135,7 +135,7 @@ impl Layout {
 /// Offsets for lines already in slot order (rule 10).
 #[expect(
     clippy::cast_precision_loss,
-    reason = "a corridor carries at most 11 lines"
+    reason = "a corridor carries at most 18 lines"
 )]
 fn slots(lines: &[Line], spacing: f64) -> BTreeMap<Line, f64> {
     let middle = (lines.len() as f64 - 1.0) / 2.0;
