@@ -32,6 +32,7 @@ only.
 | Interchanges (M12a) | Each mode keeps its own station and capsule; stations of one complex are joined by a thin connector and share one name | builder |
 | Panel (M12a, M12b) | Small mode headers: Underground, DLR (M12b), Elizabeth line, Overground | builder |
 | DLR (M12b) | `dlr`, "DLR", `#00AFAD`, solid; its trains are rebuilt from arrival times along the line, per destination (see "DLR trains") | user |
+| Following a train (M13) | Click a train to follow it; Esc or a click on empty map stops; dragging still pans | user |
 | Layout | Geographic only | proposal |
 | Repo shape | Cargo workspace: `tube_core` (no GPUI) + `tube_map` (the GPUI app) | proposal |
 | Station/track data | Generated once into a committed `data/network.json` | proposal |
@@ -46,7 +47,7 @@ only.
   a real map: line colours, stations, and trains that glide along the real track, refreshed from
   TfL every 30 s.
 - Real track curves; shared track drawn side by side; station names when zoomed in; pan and zoom
-  (drag, scroll, trackpad pinch, keys); hover tooltips; a line panel with live status; an OSM
+  (drag, scroll, trackpad pinch, keys); hover tooltips; following one train (M13); a line panel with live status; an OSM
   street-map toggle.
 - Every milestone runs, shows something new, and teaches one GPUI idea; pure logic is plain, tested Rust.
 
@@ -209,6 +210,7 @@ tfl-gpui/
 │  │  ├─ src/strands/         # corridors, slots and offsets for shared track
 │  │  ├─ src/labels.rs        # station-name placement
 │  │  ├─ src/hit.rs           # nearest train / station under the cursor
+│  │  ├─ src/follow.rs        # the followed train across polls, and the camera after it (M13)
 │  │  ├─ src/status.rs        # worst status per line
 │  │  ├─ src/tiles.rs         # tile disk cache + HTTP freshness rules
 │  │  ├─ src/bin/build_network.rs
@@ -240,7 +242,8 @@ flowchart LR
 
 Layers, bottom to top: tiles · line strands (hollow Overground middles included) · interchange
 connectors and station capsules · trains · station names (zoom ≥ 14) ·
-tooltip · status bar (last update, map toggle, credits) · side panel.
+status bar (last update, map toggle, credits) · follow card (M13) · tooltip · side panel. The
+followed train is the topmost of the trains.
 
 **Station-to-station paths.** Every piece of line between two adjacent stations is a polyline — two
 points until real curves arrive. Drawing, train placement (by distance along the path), strands and
@@ -620,6 +623,7 @@ Hit-tested by `tube_core::hit`, shown by the app's hover module and overlay (M9)
    - A check is one pass over the trains and one over the stations. It allocates only the
      tooltip's text, and only when something is hit.
 7. **When it hides.**
+   - Over the followed train and over the follow card (M13).
    - While the left button is down on the map (a drag may pan). It comes back on button up.
      A double-click's second press, and a scroll or pinch with the button held, count too.
    - When the pointer leaves the window, or a drag is released outside it.
@@ -762,6 +766,55 @@ On the 09:57 capture of 2026-12-22 this gives 44 trains. (The design's prototype
 station's neighbours on both sides as the stations before it, which hides trains.) Between two
 polls 30 s apart, 40 of 44 trains were found again, all to the same destination and further on.
 
+### Following a train
+Added in M13. The logic is `tube_core::follow`; clicks and drawing are in the app.
+
+1. **Click.** A left press and release on the map with the pointer never more than
+   CLICK_SLOP_PX = 4 px from the press. It acts on release. Until the slop is passed the press
+   doesn't pan; the move that passes it pans by the whole way from the press, so the map is under
+   the pointer again and no distance is lost or counted twice. A press that starts on the panel, a
+   status bar control or the follow card is never a map click, nor is one released off the map.
+2. **What it does.** What was clicked comes from the hover hit rule, at the point of release.
+   - A train: follow it, in place of any other. The train already followed stays followed.
+   - A station: nothing yet (M14), and following goes on. The status bar: nothing.
+   - Empty map: stop following.
+   - Only the first press of a quick run at one spot counts as a click. A double-click zooms on its
+     second press; by then a train clicked first is already on its way to the middle, so the
+     second release must not ask what is under the pointer again. Double-clicking a train
+     therefore follows it and zooms; double-clicking empty map stops following and zooms. A run that
+     starts on the follow card never zooms the map. One that starts on the map and goes on over the
+     card, because its first click showed the card there, still zooms, and doesn't press the
+     card's button.
+   - A press that brings the window to the front can drag the map but is no click. If it starts a
+     double-click, the second press does the click and zooms.
+3. **Camera.** On each animation step (33 ms) the map moves so the train is in the middle; zoom
+   doesn't change.
+   - At the start, and after a jump (over CHASE_JUMP_PX = 16 px in one step), the distance left
+     shrinks to nothing over CHASE_EASE_S = 0.4 s, cubic ease-out. After that it's locked.
+   - The map moves only once it's at least 1 px off on either axis, and then by whole pixels on
+     both. The train may sit up to 1 px off the middle; the cached layers redraw only on real moves.
+   - One step counts for at most 0.1 s, so a stall can't finish the ease in one leap.
+   - Moves happen in the animation tick, never in `render`: GPUI doesn't schedule a redraw for a
+     notify made while drawing.
+4. **What keeps it, what stops it.**
+   - Wheel, pinch, `+`/`-` and double-click zoom around the train (the middle of the map if its
+     place isn't known) and keep following. Resizing, `l` and `m` keep it too.
+   - A drag past the slop, a trackpad scroll, `0`, Esc, the card's button and hiding the train's
+     line stop it. A trackpad scroll by nothing doesn't: macOS sends those when fingers touch the
+     trackpad.
+5. **Polls.** After each successful poll the train is carried to the new list by the pairs
+   `match_trains` made. Without a pair, it's looked for among the new trains that continue no other.
+   Missing, it keeps its last known details, the map stays where it is, and the next polls look
+   again; after FOLLOW_MAX_MISSES = 3 polls in a row without it, following stops. Found again, the
+   map eases to it. Failed polls change nothing. A train that can't be placed holds the map too.
+6. **Look.** The followed dot is painted after the other trains, with a ring around it: dark with
+   light edges in light mode, light with dark edges in dark mode, so it reads on any line or tile.
+   A card at the top left of the map (260 × 72 px) has the line and its swatch, "To …",
+   "Next: … · 2 min" and a "×" button; while the train is missing its last row says "Waiting for
+   an update". The pointer is a pointing hand over any train, the followed one too.
+7. **Idle and hidden.** The card's countdown is checked on ticks that draw nothing else, like the
+   tooltip's. With the window hidden nothing moves; on return the map eases to the train.
+
 ### Street tiles
 OpenStreetMap's standard tiles under the lines (M11), within OSM's tile usage policy.
 
@@ -837,6 +890,7 @@ in the plan.
 | M11 | Street-map tiles | OSM tiles under the lines | images, caching, fetch queues |
 | M12a | More lines | the Elizabeth line and the Overground, hollow; joined interchanges | extending a model; drawing styles |
 | M12b | The DLR | the DLR, its trains rebuilt from arrival times | — (a model without train ids) |
+| M13 | Follow a train | click a train and the map stays with it | clicks vs drags, moving a view from a timer |
 
 ## What success looks like
 
@@ -853,7 +907,7 @@ outside the viewport.
 - Tunable constants: the "Approaching" progress, station dwell time, easing duration, frame rate
   (~30 fps), strand spacing, the global line order.
 - Wording of status messages and tooltips; key bindings beyond `+` / `−` / `0` (M10 adds `l`,
-  M11 adds `m`).
+  M11 adds `m`, M13 adds Esc).
 - `jiff` or `chrono`; the `lru` crate or a hand-rolled LRU.
 - Names of types and functions — the plan suggests some so milestones can refer to each other.
 

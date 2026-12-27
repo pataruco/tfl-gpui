@@ -1,6 +1,6 @@
 //! Paints a dot for every train at where its motion puts it right now.
 
-use gpui::{Bounds, Pixels, Window, fill, px, rgb, size};
+use gpui::{BorderStyle, Bounds, Hsla, Pixels, Point, Window, fill, outline, px, rgb, size};
 use jiff::Timestamp;
 use tube_core::{Geometry, ScreenPx, Viewport};
 
@@ -13,6 +13,16 @@ const TRAIN_DIAMETER: f32 = 10.0;
 
 /// Outline width of a train dot.
 const TRAIN_BORDER: f32 = 1.5;
+
+/// Diameter of the ring around the followed train (M13): leaves a gap around the dot, so the
+/// ring reads as a marker and not as a bigger train.
+const RING_DIAMETER: f32 = 22.0;
+
+/// Width of that ring.
+const RING_WIDTH: f32 = 2.5;
+
+/// Width of the contrasting edge on each side of the ring.
+const RING_HALO: f32 = 1.5;
 
 /// Where every placed train is on screen for one frame: worked out once in `MapView::render`,
 /// then both painted and hit-tested (M9), so no train's position is computed twice.
@@ -60,20 +70,33 @@ impl TrainSpots {
     }
 }
 
-/// Paints every train in `spots` (computed from `trains`), filled with its line's colour.
+/// Paints every train in `spots` (computed from `trains`), filled with its line's colour. The
+/// train at index `followed` goes last, above the others, with a ring around it (M13).
 pub fn paint(
     trains: &[MovingTrain],
     spots: &TrainSpots,
+    followed: Option<usize>,
     bounds: Bounds<Pixels>,
     theme: &Theme,
     window: &mut Window,
 ) {
     let diameter = px(TRAIN_DIAMETER);
-    for (&point, &i) in spots.points.iter().zip(&spots.trains) {
+    for (at, i) in paint_order(spots, followed) {
         let Some(moving) = trains.get(i) else {
             continue;
         };
-        let centre = to_point(bounds.origin, point);
+        let centre = to_point(bounds.origin, at);
+        if followed == Some(i) {
+            let halo = RING_WIDTH + 2.0 * RING_HALO;
+            paint_ring(
+                centre,
+                RING_DIAMETER + 2.0 * RING_HALO,
+                halo,
+                theme.follow_halo,
+                window,
+            );
+            paint_ring(centre, RING_DIAMETER, RING_WIDTH, theme.follow_ring, window);
+        }
         window.paint_quad(
             fill(
                 Bounds::centered_at(centre, size(diameter, diameter)),
@@ -84,6 +107,35 @@ pub fn paint(
             .border_color(theme.train_border),
         );
     }
+}
+
+/// The trains in `spots`, each with its index in the train list, in the order they're painted:
+/// as listed, but the one at index `followed` last.
+fn paint_order(
+    spots: &TrainSpots,
+    followed: Option<usize>,
+) -> impl Iterator<Item = (ScreenPx, usize)> + '_ {
+    let all = || {
+        spots
+            .points
+            .iter()
+            .copied()
+            .zip(spots.trains.iter().copied())
+    };
+    all()
+        .filter(move |&(_, i)| followed != Some(i))
+        .chain(all().filter(move |&(_, i)| followed == Some(i)))
+}
+
+/// Paints a see-through ring of outer diameter `diameter` around `centre`.
+fn paint_ring(centre: Point<Pixels>, diameter: f32, width: f32, colour: Hsla, window: &mut Window) {
+    let side = px(diameter);
+    let bounds = Bounds::centered_at(centre, size(side, side));
+    window.paint_quad(
+        outline(bounds, colour, BorderStyle::Solid)
+            .corner_radii(side / 2.0)
+            .border_widths(px(width)),
+    );
 }
 
 #[cfg(test)]
@@ -155,6 +207,22 @@ mod tests {
         assert_eq!(shown(&geometry, &trains), vec![1]);
         geometry.set_visible(&BTreeSet::new());
         assert_eq!(shown(&geometry, &trains), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn followed_train_is_painted_last() {
+        let at = |x: f64| ScreenPx { x, y: 0.0 };
+        // Train 1 isn't drawn, so points and train indices differ.
+        let spots = TrainSpots {
+            viewport: Some(viewport()),
+            points: vec![at(0.0), at(2.0), at(3.0)],
+            trains: vec![0, 2, 3],
+        };
+        let order =
+            |followed| -> Vec<(ScreenPx, usize)> { paint_order(&spots, followed).collect() };
+        assert_eq!(order(None), [(at(0.0), 0), (at(2.0), 2), (at(3.0), 3)]);
+        assert_eq!(order(Some(2)), [(at(0.0), 0), (at(3.0), 3), (at(2.0), 2)]);
+        assert_eq!(order(Some(1)), order(None), "not on screen");
     }
 
     #[test]

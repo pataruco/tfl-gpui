@@ -4,6 +4,7 @@
 //! the Overground) and estimated train positions. Everything here is plain Rust so it tests fast.
 
 mod error;
+mod follow;
 mod geo;
 mod hit;
 mod hubs;
@@ -24,6 +25,7 @@ mod track;
 mod trains;
 
 pub use error::{DataError, TflError, TileError};
+pub use follow::{CHASE_EASE_S, CHASE_JUMP_PX, Chase, FOLLOW_MAX_MISSES, Follow};
 pub use geo::{
     LatLon, MAX_LATITUDE, MAX_ZOOM, MIN_ZOOM, ScreenPx, TILE_SIZE, TileId, TileRect, Viewport,
     WorldPx, project, simplify, unproject,

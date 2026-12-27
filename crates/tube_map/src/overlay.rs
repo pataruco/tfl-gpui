@@ -1,14 +1,14 @@
 //! Things drawn over the map: the status bar (how fresh the data is, and the credits TfL's
-//! licence requires) and the hover tooltip (M9).
+//! licence requires), the hover tooltip (M9) and the card about the followed train (M13).
 
 use gpui::{
-    Anchor, AnyElement, Bounds, ClickEvent, Div, FontWeight, Hsla, MouseButton, Pixels, Point,
-    Stateful, anchored, deferred, div, point, prelude::*, px, rgb,
+    Anchor, AnyElement, Bounds, ClickEvent, Div, FontWeight, Hsla, MouseButton, MouseMoveEvent,
+    Pixels, Point, Stateful, anchored, deferred, div, point, prelude::*, px, rgb,
 };
 use jiff::Timestamp;
-use tube_core::{Line, LiveState, LiveStatus};
+use tube_core::{Line, LiveState, LiveStatus, ScreenPx};
 
-use crate::hover::Tooltip;
+use crate::hover::{FollowCard, NextStop, Tooltip};
 use crate::map_view::MapView;
 use crate::network_layer::Theme;
 
@@ -33,6 +33,20 @@ const LONDON: &str = "Europe/London";
 /// Height of the status bar in logical pixels: one line of extra-small text with a little room
 /// above and below. Fixed, so [`crate::hover`] knows which part of the map the bar covers.
 pub const STATUS_BAR_HEIGHT: f32 = 28.0;
+
+/// Space between the follow card and the map's top and left edges.
+const CARD_MARGIN: f32 = 8.0;
+
+/// Width of the follow card (M13): room for "Next: Hammersmith · 12 min"; longer text is cut
+/// short. Width and height are fixed, so [`over_follow_card`] knows what the card covers.
+const CARD_W: f32 = 260.0;
+
+/// Height of the follow card: three lines of extra-small text (19 px each), the gaps between
+/// them, and the padding and border around them.
+const CARD_H: f32 = 72.0;
+
+/// Side of the follow card's close button.
+const CARD_CLOSE: f32 = 18.0;
 
 /// Builds the status bar pinned to the bottom of the map: data freshness, the "Map" switch for
 /// the street tiles (`tiles_on` is its state), and the credits. The OSM credit opens OSM's
@@ -172,6 +186,86 @@ pub fn tooltip(tooltip: &Tooltip, cursor: Point<Pixels>, theme: &Theme) -> AnyEl
             .child(body),
     )
     .into_any_element()
+}
+
+/// Builds the card about the followed train (M13), at the top left of the map, with a button to
+/// stop following. Presses on it never reach the map, but the second of a double-click that began
+/// on the map before the card showed still zooms it ([`MapView::press_card`]).
+pub fn follow_card(card: &FollowCard, theme: &Theme, cx: &mut Context<MapView>) -> AnyElement {
+    let next = match &card.next {
+        NextStop::Known(next) => Some(format!("Next: {next}")),
+        NextStop::Unknown => None,
+        NextStop::Waiting => Some("Waiting for an update".to_owned()),
+    };
+    let close = div()
+        .id("stop-following")
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(CARD_CLOSE))
+        .rounded_sm()
+        .cursor_pointer()
+        .hover(|s| s.bg(theme.row_hover))
+        .active(|s| s.bg(theme.row_pressed))
+        .child("×")
+        .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.close_card(cx)));
+    div()
+        .absolute()
+        .top(px(CARD_MARGIN))
+        .left(px(CARD_MARGIN))
+        .w(px(CARD_W))
+        .h(px(CARD_H))
+        .flex()
+        .flex_col()
+        .gap_0p5()
+        .px_2()
+        .py_1()
+        .rounded_md()
+        .border_1()
+        .border_color(theme.tooltip_border)
+        .bg(theme.tooltip_background)
+        .shadow_md()
+        .text_xs()
+        .text_color(theme.tooltip_text)
+        // The map behind sees no mouse input here, so it has to be told that the pointer left
+        // it, as over the line panel.
+        .occlude()
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|view, event, _, cx| view.press_card(event, cx)),
+        )
+        .on_mouse_move(cx.listener(|view, event: &MouseMoveEvent, _, cx| {
+            view.leave_map(event.pressed_button == Some(MouseButton::Left), cx);
+        }))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    line_row(card.line, theme)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(card.line.full_name()),
+                )
+                .child(close),
+        )
+        .children(
+            card.destination
+                .as_ref()
+                .map(|d| div().truncate().child(format!("To {d}"))),
+        )
+        .children(next.map(|n| div().truncate().child(n)))
+        .into_any_element()
+}
+
+/// Whether `p` (map pixels) is on the follow card, when it shows.
+pub fn over_follow_card(p: ScreenPx) -> bool {
+    let within = |at: f64, length: f32| {
+        let start = f64::from(CARD_MARGIN);
+        (start..start + f64::from(length)).contains(&at)
+    };
+    within(p.x, CARD_W) && within(p.y, CARD_H)
 }
 
 /// A row that starts with `line`'s colour swatch; the caller adds the text.
