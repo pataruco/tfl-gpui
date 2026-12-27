@@ -68,6 +68,11 @@ pub struct Theme {
     pub station_border: Hsla,
     /// Outline of a train dot: contrasts with the background so dots on dark lines show.
     pub train_border: Hsla,
+    /// Ring around the followed train (M13): dark on light, light on dark.
+    pub follow_ring: Hsla,
+    /// Edge on both sides of that ring, its opposite, so the ring shows on lines and tiles of
+    /// any colour.
+    pub follow_halo: Hsla,
     /// Status bar background.
     pub status_background: Hsla,
     /// Status bar text.
@@ -115,6 +120,8 @@ impl Theme {
             station_fill: rgb(0x00FF_FFFF).into(),
             station_border: rgb(0x001A_1A1A).into(),
             train_border: rgb(0x001A_1A1A).into(),
+            follow_ring: rgb(0x001A_1A1A).into(),
+            follow_halo: rgb(0x00FF_FFFF).into(),
             status_background: rgb(0x00FF_FFFF).into(),
             status_text: rgb(0x0040_4040).into(),
             label_text: rgb(0x001A_1A1A).into(),
@@ -141,6 +148,8 @@ impl Theme {
             station_fill: rgb(0x00FF_FFFF).into(),
             station_border: rgb(0x001A_1A1A).into(),
             train_border: rgb(0x00FF_FFFF).into(),
+            follow_ring: rgb(0x00FF_FFFF).into(),
+            follow_halo: rgb(0x0014_1517).into(),
             status_background: rgb(0x002B_2D31).into(),
             status_text: rgb(0x00C8_C8C8).into(),
             label_text: rgb(0x00E6_E6E6).into(),

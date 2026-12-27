@@ -5,15 +5,18 @@
 //! idle animation ticks (so a countdown still ticks over when no train moves). Each check is a
 //! pass over the train points the frame already has and the station capsules, which are cached
 //! until the viewport changes. The caller redraws only when [`Hover::refresh`] reports a change.
+//!
+//! A click on the map asks the same question through [`Hover::under`] (M13).
 
 use gpui::{Pixels, Point};
 use jiff::Timestamp;
 use tube_core::{
-    Countdown, Geometry, Hit, Line, ScreenPx, Viewport, display_destination, display_name, nearest,
+    Countdown, Geometry, Hit, Line, ScreenPx, Train, Viewport, display_destination, display_name,
+    nearest,
 };
 
 use crate::map_view::MovingTrain;
-use crate::overlay::STATUS_BAR_HEIGHT;
+use crate::overlay::{STATUS_BAR_HEIGHT, over_follow_card};
 use crate::trains_layer::TrainSpots;
 
 /// What a tooltip shows. Compared between checks, so the view redraws only when it changes.
@@ -36,6 +39,40 @@ pub enum Tooltip {
         /// order: the Tube's Paddington lists the Elizabeth line too.
         lines: Vec<Line>,
     },
+}
+
+/// What lies at a point on the map.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Under {
+    /// The train at this index of the train list.
+    Train(usize),
+    /// The station at this index of the network's station list.
+    Station(usize),
+    /// Nothing that can be hovered or clicked.
+    Empty,
+}
+
+/// What the follow card says about the followed train (M13). Compared on idle ticks, so the
+/// view redraws only when it changes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FollowCard {
+    /// Its line.
+    pub line: Line,
+    /// Where it terminates, as drawn on the map, if TfL says.
+    pub destination: Option<String>,
+    /// Its next stop and when it gets there, or that the latest data doesn't have the train.
+    pub next: NextStop,
+}
+
+/// The last row of the follow card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NextStop {
+    /// Its next stop and when it gets there: "Oxford Circus · 2 min".
+    Known(String),
+    /// TfL lists no stops for it.
+    Unknown,
+    /// The latest poll didn't have the train; the next ones may.
+    Waiting,
 }
 
 /// Station capsules on screen for one viewport, as [`nearest`] takes them.
@@ -74,7 +111,14 @@ pub struct Hover {
     cursor: Option<Point<Pixels>>,
     /// Whether the left button is down on the map; no tooltip shows until it's up.
     pressed: bool,
+    /// The followed train's index in the train list (M13): it gets no tooltip, since the follow
+    /// card says the same.
+    followed: Option<usize>,
+    /// Whether the follow card covers the map's top-left corner.
+    card_shown: bool,
     tooltip: Option<Tooltip>,
+    /// Whether the pointer is over a train, pressed or not.
+    over_train: bool,
     /// Cached station capsules; recomputed when the viewport changes.
     stations: Option<StationSpots>,
 }
@@ -90,6 +134,19 @@ impl Hover {
     #[must_use]
     pub fn tooltip(&self) -> Option<&Tooltip> {
         self.tooltip.as_ref()
+    }
+
+    /// Whether the pointer is over a train, so it should be a pointing hand.
+    #[must_use]
+    pub fn over_train(&self) -> bool {
+        self.over_train
+    }
+
+    /// Records the followed train's index in the train list, if it's there, and whether the
+    /// follow card shows. Call [`Hover::refresh`] after.
+    pub fn set_followed(&mut self, followed: Option<usize>, card_shown: bool) {
+        self.followed = followed;
+        self.card_shown = card_shown;
     }
 
     /// Records where the pointer is (`None`: outside the window). Call [`Hover::refresh`] after.
@@ -110,8 +167,8 @@ impl Hover {
     }
 
     /// Checks again what the pointer is over, with trains at `spots` (computed from `trains`)
-    /// and the map's top-left corner at `origin` in the window. Returns `true` if the tooltip
-    /// changed, so the view needs to redraw.
+    /// and the map's top-left corner at `origin` in the window. Returns `true` if the tooltip or
+    /// the pointer's shape changed, so the view needs to redraw.
     pub fn refresh(
         &mut self,
         geometry: &Geometry,
@@ -120,33 +177,36 @@ impl Hover {
         origin: Point<Pixels>,
         now: Timestamp,
     ) -> bool {
-        let tooltip = self.compute(geometry, trains, spots, origin, now);
-        if tooltip == self.tooltip {
-            return false;
-        }
+        let under = self
+            .cursor
+            .and_then(|cursor| self.under(geometry, spots, origin, cursor));
+        let over_train = matches!(under, Some(Under::Train(_)));
+        let tooltip = under
+            .filter(|_| !self.pressed)
+            .and_then(|under| self.describe(under, geometry, trains, now));
+        let changed = tooltip != self.tooltip || over_train != self.over_train;
         self.tooltip = tooltip;
-        true
+        self.over_train = over_train;
+        changed
     }
 
-    fn compute(
+    /// Returns what is at `cursor` (window coordinates), with trains at `spots` and the map's
+    /// top-left corner at `origin`: a train wins over a station. `None` if that isn't on the
+    /// part of the map the user can see, or nothing has been drawn yet.
+    pub fn under(
         &mut self,
         geometry: &Geometry,
-        trains: &[MovingTrain],
         spots: &TrainSpots,
         origin: Point<Pixels>,
-        now: Timestamp,
-    ) -> Option<Tooltip> {
-        if self.pressed {
-            return None;
-        }
-        let cursor = self.cursor?;
+        cursor: Point<Pixels>,
+    ) -> Option<Under> {
         let viewport = spots.viewport?;
         let local = cursor - origin;
         let cursor = ScreenPx {
             x: f64::from(local.x),
             y: f64::from(local.y),
         };
-        if !on_visible_map(cursor, &viewport) {
+        if !on_visible_map(cursor, &viewport) || (self.card_shown && over_follow_card(cursor)) {
             return None;
         }
         if self
@@ -157,16 +217,26 @@ impl Hover {
             self.stations = Some(StationSpots::compute(geometry, viewport));
         }
         let stations = self.stations.as_ref()?;
-        match nearest(&spots.points, &stations.ends, cursor)? {
-            Hit::Train(i) => {
-                let moving = trains.get(*spots.trains.get(i)?)?;
-                Some(train_tooltip(geometry, moving, now))
-            }
-            Hit::Station(i) => {
-                let station = geometry
-                    .network()
-                    .stations()
-                    .get(*stations.stations.get(i)?)?;
+        match nearest(&spots.points, &stations.ends, cursor) {
+            Some(Hit::Train(i)) => spots.trains.get(i).copied().map(Under::Train),
+            Some(Hit::Station(i)) => stations.stations.get(i).copied().map(Under::Station),
+            None => Some(Under::Empty),
+        }
+    }
+
+    /// The tooltip for what the pointer is over, if it gets one.
+    fn describe(
+        &self,
+        under: Under,
+        geometry: &Geometry,
+        trains: &[MovingTrain],
+        now: Timestamp,
+    ) -> Option<Tooltip> {
+        match under {
+            Under::Train(i) if self.followed == Some(i) => None,
+            Under::Train(i) => Some(train_tooltip(geometry, trains.get(i)?, now)),
+            Under::Station(i) => {
+                let station = geometry.network().stations().get(i)?;
                 let lines: Vec<Line> = geometry
                     .network()
                     .hub_lines(&station.id)
@@ -178,6 +248,7 @@ impl Hover {
                     lines,
                 })
             }
+            Under::Empty => None,
         }
     }
 }
@@ -193,7 +264,42 @@ fn on_visible_map(cursor: ScreenPx, viewport: &Viewport) -> bool {
 /// Describes a train at `now`: its line, destination, and next stop with a countdown.
 fn train_tooltip(geometry: &Geometry, moving: &MovingTrain, now: Timestamp) -> Tooltip {
     let train = &moving.train;
-    let next = train.next_stop(now).map(|stop| {
+    Tooltip::Train {
+        line: train.line,
+        destination: shown_destination(train),
+        next: next_stop(geometry, train, now),
+    }
+}
+
+/// Describes the followed `train` at `now` for its card (M13). With `waiting`, the latest poll
+/// didn't have it, so its next stop would only be a guess.
+#[must_use]
+pub fn follow_card(
+    geometry: &Geometry,
+    train: &Train,
+    waiting: bool,
+    now: Timestamp,
+) -> FollowCard {
+    let next = if waiting {
+        NextStop::Waiting
+    } else {
+        next_stop(geometry, train, now).map_or(NextStop::Unknown, NextStop::Known)
+    };
+    FollowCard {
+        line: train.line,
+        destination: shown_destination(train),
+        next,
+    }
+}
+
+/// Where `train` terminates, as drawn on the map, if TfL says.
+fn shown_destination(train: &Train) -> Option<String> {
+    train.destination.as_deref().and_then(display_destination)
+}
+
+/// `train`'s next stop at `now` and when it gets there: "Oxford Circus · 2 min".
+fn next_stop(geometry: &Geometry, train: &Train, now: Timestamp) -> Option<String> {
+    train.next_stop(now).map(|stop| {
         let name = geometry.network().station(&stop.station).map_or_else(
             || stop.station.as_str().to_owned(),
             |s| display_name(&s.name),
@@ -202,19 +308,14 @@ fn train_tooltip(geometry: &Geometry, moving: &MovingTrain, now: Timestamp) -> T
             "{name} · {}",
             Countdown::until(stop.eta.duration_since(now))
         )
-    });
-    Tooltip::Train {
-        line: train.line,
-        destination: train.destination.as_deref().and_then(display_destination),
-        next,
-    }
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use gpui::{point, px};
     use jiff::SignedDuration;
-    use tube_core::{LatLon, Location, Network, StationId, Stop, Train};
+    use tube_core::{LatLon, Location, Network, StationId, Stop};
 
     use super::*;
     use crate::NETWORK_JSON;
@@ -365,6 +466,111 @@ mod tests {
         assert_eq!(
             refresh(at(121)),
             (true, Some(shown("Warren Street · 2 min")))
+        );
+    }
+
+    /// A Victoria train at [`EMPTY`], due at Oxford Circus in 2 minutes, and its spots.
+    fn one_train(geometry: &Geometry) -> ([MovingTrain; 1], TrainSpots) {
+        let trains = [train(
+            Line::Victoria,
+            Some("Brixton"),
+            &[(OXFORD_CIRCUS, 120)],
+        )];
+        let spots = TrainSpots {
+            points: vec![EMPTY],
+            trains: vec![0],
+            ..no_trains(viewport(geometry, OXFORD_CIRCUS))
+        };
+        (trains, spots)
+    }
+
+    #[test]
+    fn followed_train_has_a_pointing_hand_but_no_tooltip() {
+        let geometry = geometry();
+        let (trains, spots) = one_train(&geometry);
+        let mut hover = Hover::default();
+        hover.set_cursor(Some(window_point(EMPTY)));
+        let refresh =
+            |hover: &mut Hover| hover.refresh(&geometry, &trains, &spots, Point::default(), now());
+        assert!(refresh(&mut hover));
+        assert!(hover.tooltip().is_some() && hover.over_train());
+        hover.set_followed(Some(0), false);
+        assert!(refresh(&mut hover));
+        assert!(hover.tooltip().is_none() && hover.over_train());
+        // Following another train leaves this one its tooltip.
+        hover.set_followed(Some(7), false);
+        assert!(refresh(&mut hover));
+        assert!(hover.tooltip().is_some());
+        // The hand stays through a press, so it doesn't flicker on a click.
+        hover.set_pressed(true);
+        assert!(refresh(&mut hover));
+        assert!(hover.tooltip().is_none() && hover.over_train());
+        hover.set_cursor(None);
+        assert!(refresh(&mut hover), "the hand goes, so the view redraws");
+        assert!(!hover.over_train());
+    }
+
+    #[test]
+    fn under_tells_trains_stations_and_empty_map_apart() {
+        let geometry = geometry();
+        let (_, spots) = one_train(&geometry);
+        let view = spots.viewport.expect("a viewport");
+        let mut hover = Hover::default();
+        let mut under =
+            |p: ScreenPx| hover.under(&geometry, &spots, Point::default(), window_point(p));
+        assert_eq!(under(EMPTY), Some(Under::Train(0)));
+        let Some(Under::Station(i)) = under(centre(&geometry, OXFORD_CIRCUS, &view)) else {
+            panic!("Oxford Circus is under its own capsule");
+        };
+        assert_eq!(geometry.network().stations()[i].id.as_str(), OXFORD_CIRCUS);
+        assert_eq!(under(ScreenPx { x: 60.0, y: 20.0 }), Some(Under::Empty));
+        // The status bar and what lies outside the map aren't empty map.
+        assert_eq!(under(ScreenPx { x: 60.0, y: 595.0 }), None);
+        assert_eq!(under(ScreenPx { x: 900.0, y: 20.0 }), None);
+        let undrawn = TrainSpots::default();
+        let point = window_point(EMPTY);
+        assert_eq!(
+            hover.under(&geometry, &undrawn, Point::default(), point),
+            None
+        );
+    }
+
+    #[test]
+    fn nothing_is_hit_under_the_follow_card() {
+        let geometry = geometry();
+        let (trains, spots) = one_train(&geometry);
+        let mut hover = Hover::default();
+        hover.set_cursor(Some(window_point(EMPTY)));
+        hover.set_followed(None, true);
+        assert!(!hover.refresh(&geometry, &trains, &spots, Point::default(), now()));
+        assert_eq!(hover.tooltip(), None);
+        assert!(!hover.over_train());
+    }
+
+    #[test]
+    fn follow_card_counts_down_and_says_when_it_waits() {
+        let geometry = geometry();
+        let ([moving], _) = one_train(&geometry);
+        let card = |waiting, t| follow_card(&geometry, &moving.train, waiting, t);
+        assert_eq!(
+            card(false, now()),
+            FollowCard {
+                line: Line::Victoria,
+                destination: Some("Brixton".to_owned()),
+                next: NextStop::Known("Oxford Circus · 2 min".to_owned()),
+            }
+        );
+        assert_eq!(card(false, now()), card(false, at(5)), "nothing to redraw");
+        assert_eq!(
+            card(false, at(60)).next,
+            NextStop::Known("Oxford Circus · 1 min".to_owned())
+        );
+        assert_eq!(card(true, now()).next, NextStop::Waiting);
+        assert_eq!(card(true, now()).destination.as_deref(), Some("Brixton"));
+        let no_stops = train(Line::Victoria, None, &[]);
+        assert_eq!(
+            follow_card(&geometry, &no_stops.train, false, now()).next,
+            NextStop::Unknown
         );
     }
 

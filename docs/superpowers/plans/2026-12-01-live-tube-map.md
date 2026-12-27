@@ -986,6 +986,86 @@ live data before relying on it.
 
 ---
 
+### Task M13: Follow a train
+
+> **As built.** The spec's "Following a train" section is the reference. Claude implemented it
+> (2026-12-27).
+> - **Core.** `tube_core::follow` has two window-free types. `Follow` holds the last seen `Train`,
+>   its index in the current list and how many polls it has been missing; `Follow::poll` takes the
+>   pairs `apply_live` already gets from `match_trains`. `Chase` takes the train's distance from the
+>   middle and the time, and returns a whole-pixel pan or nothing.
+> - **Camera.** `MapView::tick`, called by the animator, replaces the check in `live.rs`: chase the
+>   train, else redraw if a train moves, the tooltip changed or the card changed. The loop always
+>   ticks, so an ease goes on when no train moves. A chase that can't see its train (missing, not
+>   placed, window hidden) is reset, so every return starts with an ease; no other code handles it.
+> - **Clicks.** `Drag` gained the slop. `Press` counts presses at one spot, because the second
+>   release of a double-click would otherwise hit empty map: the train clicked first has moved
+>   towards the middle by then. A run that starts on the card resets it, so double-clicking "×"
+>   doesn't zoom the map behind; a run that starts on the map goes on over the card its first click
+>   showed. The press that brings the window to the front (`first_mouse`) is no click.
+> - **Hover.** `Hover::under` is the hit-test both hover and clicks use; it answers `Train`,
+>   `Station`, `Empty`, or `None` off the visible map (status bar and card included). `refresh` also
+>   reports when the pointer moves onto or off a train, for the pointing hand.
+> - **Look.** `trains_layer::paint` takes the followed index; `Theme` gains `follow_ring` and
+>   `follow_halo`. The card has a fixed size so hover knows what it covers.
+> - **Esc** is bound to a general `Dismiss` action, which passes the key on when there's nothing to
+>   close, so M14 can close its board with it.
+> - **Not done:** nothing has been checked by eye yet (step 5). GPUI's own test windows aren't set
+>   up in this repo, so the wiring in `MapView` between the tested parts has no tests.
+
+**You'll see:** click a train and the map glides to it and stays with it, ringed, with a card at the
+top left; Esc, a drag or a click on empty map lets go.
+**Learn:** telling a click from a drag · moving a view from a timer and why not in `render` · covering
+part of a view with `occlude`.
+**Read:** `crates/gpui/src/window.rs` (`invalidate_view`, `HitboxBehavior`).
+
+**Files:**
+- Create: `crates/tube_core/src/follow.rs` (unit tests inside)
+- Modify: `crates/tube_core/src/lib.rs`
+- Modify: `crates/tube_map/src/{map_view.rs, live.rs, hover.rs, trains_layer.rs, overlay.rs, network_layer.rs}`
+
+**Interfaces (as built):**
+- `Follow::{new(index, Train), train, index, poll(&[Train], &[(usize, usize)]) -> bool}`;
+  `Chase::{hold, step(ScreenPx, Timestamp) -> Option<(f64, f64)>}`; `FOLLOW_MAX_MISSES`,
+  `CHASE_EASE_S`, `CHASE_JUMP_PX`.
+- `Hover::{under, over_train, set_followed}`, `hover::{Under, FollowCard, NextStop, follow_card}`,
+  `MapView::{tick, stop_following, press_card, close_card}`.
+
+- [x] **Step 1: Write the tests:**
+
+  | Test | Input | Assert |
+  |---|---|---|
+  | `followed_train_is_carried_to_its_new_place_in_the_list` | the train at another index | followed there, details updated |
+  | `missing_train_is_kept_and_found_again` | gone for 2 polls, then back | found; the count starts again |
+  | `missing_train_is_given_up_after_three_polls` | 3 polls without it | stops on the third |
+  | `missing_train_never_takes_a_train_that_continues_another` | an id shared with a paired train | still missing |
+  | `chase_eases_to_the_middle_then_rests` | 360 px off | ever closer, there by 0.5 s, then still |
+  | `locked_chase_moves_only_when_a_pixel_is_due` | ¼ px a frame on both axes | 25 moves in 100 frames |
+  | `jump_is_eased_and_a_small_move_is_not` | 400 px; 15 px | eased; followed at once |
+  | `held_or_stalled_chase_eases_instead_of_leaping` | a hold; an hour between steps | eases from where it is |
+  | `small_wobble_is_a_click_and_does_not_pan` | moves of exactly 4 px | a click, no pan |
+  | `passing_the_slop_pans_the_whole_way_once_and_is_no_click` | 3 px, then 5 px | no pan, then 5 px |
+  | `only_the_first_press_of_a_run_can_be_a_click` | presses 1, 2, 3 | click, zoom, nothing |
+  | `double_click_on_a_train_the_follow_card_then_covers_still_zooms` | press 1 on the map, 2 and 3 on the card | click, zoom, nothing; "×" ignored |
+  | `press_that_brings_the_window_to_the_front_is_no_click` | an activating press, then a second | no click, then click and zoom |
+  | `scrolls_zoom_pan_or_do_nothing` | a trackpad scroll by 0 | nothing |
+  | `followed_train_stays_in_the_middle_as_it_moves_and_the_map_zooms` | 33 s of a District train, zoomed halfway | under 1 px off; fewer moves than frames |
+  | `followed_train_has_a_pointing_hand_but_no_tooltip` | hover it | a hand, no tooltip |
+  | `follow_card_counts_down_and_says_when_it_waits` | 0, 5 and 60 s on; missing | "2 min", the same, "1 min"; waiting |
+  | `followed_train_is_painted_last` | 3 trains | the followed one last |
+
+- [x] **Step 2: Implement.**
+- [x] **Step 3: Run them.** Run: `cargo test --workspace` — Expected: PASS.
+- [x] **Step 4: Definition of done checks** (fmt, clippy, tests).
+- [ ] **Step 5: Look.** Run: `cargo run -p tube_map` — Expected: a clicked train glides to the middle in
+  under half a second and stays there at every zoom; the ring reads in light and dark mode, map on
+  and off; the card counts down; Esc, "×", `0`, a drag, a two-finger scroll and a click on empty map
+  each let go; a click on a station or a rest of two fingers on the trackpad doesn't; double-click
+  on a train follows and zooms.
+- [ ] **Step 6: Commit.** `git commit -m "feat: follow a train"`
+
+---
+
 ## Final verification (end to end)
 
 - [ ] The "Definition of done" checks pass, and a final pass over the Rust guidelines checklist finds
